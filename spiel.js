@@ -115,7 +115,7 @@ function costLabel(i){
 function towerRange(g){return reach(g.i)+(g.tier||0)*.2}
 function damage(g,tier=g.tier||0){
  const lab=g.i>=7?g.i-7:g.i;
- return types[g.i][6]*(1+.3*tier)*(g.unit?1:[1,1.08,1.16,1.25][rank(lab,2)])
+ return Math.round(types[g.i][6]*(1+.3*tier)*(g.unit?1:[1,1.08,1.16,1.25][rank(lab,2)]))
 }
 function xpLimit(g){
  return (g.i===catcher?[2,4,6]:[12,24,40])[g.tier]
@@ -264,10 +264,11 @@ let nodes=$('nodes');nodes.scrollTop=0;
 nodes.classList.toggle('custody',i===3);
 if(i===3)return custodyTree();
 if(i<0){
-$('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Nach dem Friedhof öffnen Klinik und Umspannwerk.';
+$('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Jeder Sieg öffnet die nächste Mission.';
 nodes.innerHTML=missions.map(([n,t,d],j)=>{
-let ok=unlocked(j);
-return '<button style="--c:'+(!ok?'#687482':data.won.includes(j)?'#bdff78':'#ffc266')+'" '+(ok?'':'disabled')+' onclick="launch('+j+')">'+(j+1)+' · '+n+'<small>'+t+' · '+WAVE_COUNT+' Wellen</small>'+(data.won.includes(j)?'✓ Gewonnen':ok?j===mission&&!done?'Aktive Mission':'Starten':'Gesperrt')+'</button>'}).join('');return}
+const won=data.won.includes(j),ok=unlocked(j);
+const state=won?'<b class="stamp">Abgeschlossen</b>':!ok?'Gesperrt':j===mission&&!done?'Aktive Mission':'Starten';
+return '<button class="missionCard '+(won?'completed':'')+'" style="--c:'+(ok?'#ffc266':'#687482')+'" '+(ok?'':'disabled')+' onclick="launch('+j+')">'+(j+1)+' · '+n+'<small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen</small>'+state+'</button>'}).join('');return}
 $('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
 const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
 nodes.innerHTML=order.map(j=>{
@@ -277,7 +278,7 @@ nodes.innerHTML=order.map(j=>{
  const label=r===3?'✓ Ausgebaut':brainIcon()+' '+cost+' · '+(parent?'Benötigt '+parent:data.brains>=cost?'✓ Bezahlbar':(cost-data.brains)+' fehlen');
  return '<button style="--c:'+types[i][2]+'" class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buy('+i+','+j+')">'+n+' · '+r+'/3<small>'+d+' · '+(r===0?values[0]:r===3?values[2]:values[r-1]+' → '+values[r])+'</small><b>'+label+'</b></button>'
 }).join('')}
-function unlocked(j){return !j||data.won.includes(j<3?0:j-1)||j===3&&data.won.includes(1)}
+function unlocked(j){return j>=0&&j===missions.findIndex((_,i)=>!data.won.includes(i))}
 function buy(i,j){
  const cost=prices[j][rank(i,j)];
  if(!cost||lockedBy(i,j)||data.brains<cost)return;
@@ -298,6 +299,11 @@ $('resume').onclick=()=>{
  if(done){reset()}
  if(!wave)brief()
 };
+function backToMissions(){
+ $('brief').close();city(-1)
+}
+$('briefExit').onclick=backToMissions;
+$('brief').oncancel=e=>{e.preventDefault();backToMissions()};
 $('briefClose').onclick=()=>$('brief').close();
 $('briefOpen').onclick=brief;
 $('city').onclose=()=>{if(!done&&!wave&&!$('brief').open&&!$('city').open)brief()};
@@ -319,16 +325,17 @@ tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,priso
 $('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select('+i+')"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??list[0])}
 function reset(){
-mission=data.mission;path();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
+const next=missions.findIndex((_,j)=>!data.won.includes(j));
+mission=next<0?missions.length-1:next;data.mission=mission;path();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
-$('title').textContent=missions[mission][1];$('story').textContent=routes.length+' Angriffsweg'+(routes.length>1?'e':'')+' · '+total+' Wellen';
-placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=190+mission*15+(routes.length-1)*35;hp=10;earned=wave=count=spawn=production=0;bones=12;
-workers=[{x:7,y:4},{x:8,y:3}].map(w=>({...w,home:w}));wait=-1;paused=done=false;speed=1;expiry=0;cards(0);$('end').close();ui()}
+$('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
+placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=190;hp=10;earned=wave=count=spawn=production=0;bones=12;
+workers=[{x:7,y:4},{x:8,y:3}].map(w=>({...w,home:w}));wait=-1;paused=false;done=next<0;$('reset').disabled=done;speed=1;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
 function valid(x,y,i){
 for(let dx=0;dx<=(i===3?1:0);dx++)for(let dy=0;dy<=(i===3?1:0);dy++){
-let a=x+dx,b=y+dy;if(Math.abs(a)>RX||Math.abs(b)>RY||walls.has(key(a,b))!==!!troops[i]||guns.some(g=>covers(g,a,b)||g.unit&&route[g.homeD][0]===a&&route[g.homeD][1]===b)||troops[i]&&(a===8&&b===4||a===-8&&b===-4))return false}
+let a=x+dx,b=y+dy;if(Math.abs(a)>RX||Math.abs(b)>RY||walls.has(key(a,b))!==!!troops[i]||guns.some(g=>covers(g,a,b)||g.unit&&route[g.homeD][0]===a&&route[g.homeD][1]===b)||troops[i]&&(a===8&&b===4||routes.some(track=>route[track[0]][0]===a&&route[track[0]][1]===b)))return false}
 return true}
 function build(x,y){
 if(done||Math.abs(x)>RX||Math.abs(y)>RY)return;
@@ -377,6 +384,7 @@ function finish(){
  if(done)return;
  done=true;
  if(hp&&!data.won.includes(mission))data.won.push(mission);
+ $('reset').disabled=hp>0;
  save();
  $('next').hidden=!hp;
  $('next').textContent=nextStage()!==null?'Nächste Mission starten':'Kampagnenübersicht';
@@ -421,8 +429,29 @@ function freezeTower(m,dt){
  nearest.frozen=2;m.frostCD=8;
  fx.push({a:m,b:nearest,color:'#9cfaff',t:.35})
 }
-const phaseLabels={shield:'Schutzschild −60 %',warning:'Sprint in 1 s!',sprint:'Sprint ×3'};
+function callGuards(m){
+ m.calls??=0;
+ while(m.calls<3&&m.life*4<=m.max*(3-m.calls)){
+  m.calls++;m.signalUntil=m.age+1.5;
+  for(let j=1;j<=2;j++){
+   const d=Math.max(0,m.d-j),i=Math.floor(d),[x,y]=route[m.track[i]],[a,b]=route[m.track[i+1]];
+   const guard={...enemyStats('shield',wave),track:m.track,d,x:x+(a-x)*(d-i),y:y+(b-y)*(d-i),slow:0,age:0};
+   mobs.push(guard);fx.push({a:m,b:guard,color:'#ffca54',t:.6})
+  }
+ }
+}
+function bless(m){
+ if(m.age<(m.nextBlessing??8))return;
+ m.nextBlessing=m.age+8;m.signalUntil=m.age+1.5;
+ for(const ally of mobs){
+  if(ally.gone||ally.life<=0||dist(m,ally)>3)continue;
+  ally.life=Math.min(ally.max,ally.life+Math.round(ally.max*.08));
+  fx.push({a:m,b:ally,color:'#9aff85',t:.7})
+ }
+}
+const phaseLabels={blessing:'Heilsegen +8 %',guards:'Verstärkung!',shield:'Schutzschild −60 %',warning:'Sprint in 1 s!',sprint:'Sprint ×3'};
 function bossPhase(m){
+ if(m.age<m.signalUntil)return m.priest?'blessing':'guards';
  if(m.chief&&m.age%9<3)return 'shield';
  if(m.commander){
   const phase=m.age%8;
@@ -441,6 +470,7 @@ let units=advanceUnits(dt);
 for(let m of mobs){
 if(m.ice)freezeTower(m,dt);
 m.age+=dt;
+if(m.priest)bless(m);
 if(m.boss)m.phase=bossPhase(m);
 const sprint=m.phase==='sprint';
 if(m.regen)m.life=Math.min(m.max,m.life+dt*m.max*.035);
@@ -465,9 +495,10 @@ const bonus=g.i===0&&rank(0,0)&&g.shots%(4-rank(0,0))===0?1:0;
 const hits=g.i===1||g.i===8?mobs.filter(m=>m.life>0&&dist(m,first)<(g.i===8?blastRadius(g.tier):1.2)):targets.slice(0,targetCount(g)+bonus);
 for(let m of hits){
 if(!g.unit)awardHit(g);
-m.life-=damage(g)*(m.phase==='shield' ? 0.4 : 1)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
+m.life-=Math.round(damage(g)*(m.phase==='shield' ? 0.4 : 1)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
 *(g.i===6?[1,1.3,1.65,2][rank(1,4)]:1)
-*(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1);
+*(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1));
+if(m.kind==='boss'&&m.life>0)callGuards(m);
 if(g.i===8&&rank(1,5))m.slow=Math.max(m.slow,[0,.7,1.4,2][rank(1,5)]);
 if(g.i===1){
  m.slow=[1.6,2,2.5,3][rank(1,0)];
@@ -569,6 +600,7 @@ if(o.chief){
   glow(0,-50,warning?gold:ice)
  }
 }else if(o.priest){
+ if(o.phase==='blessing'){glow(0,-54,lime);r(-2,-61,4,14,lime,0);r(-7,-56,14,4,lime,0)}
  p('#211c34',-9,-22,9,-22,14,-3,-14,-3);r(-4,-24,8,4,'white',0);
  r(-2,-18,4,12,gold,0);r(-6,-15,12,3,gold,0);
  e(0,-44,14,7,'#eee2cf');e(0,-48,8,4,skin,0);
@@ -593,6 +625,7 @@ if(o.suit){r(-15,-46,30,25,gold);r(-12,-40,24,10,'#194353');r(-6,-32,12,10,stone
 if(o.officer){r(14,-55,3,51,ink);p('#ff3455',16,-55,36,-50,16,-40)}
 if(o.jammer){r(12,-44,7,30,'#ab63ff');glow(15,-46,'#ff77ff');e(15,-46,8,8,'#ce6cff77')}
 if(o.roller){r(-18,-5,37,5,ice);r(14,-24,3,22,ice);for(let a of [-12,13])e(a,0,5,5,ink)}
+if(o.phase==='guards'){glow(0,-56,gold);r(-2,-59,4,9,gold,0);e(0,-46,2,2,gold,0)}
 if(o.truck){r(-25,-26,50,24,o.boss?'#474762':'#e87a2b');r(-19,-24,38,10,'#28495d');
 for(let a of [-17,17]){e(a,-3,8,8,ink);glow(a,-13,gold)}
 if(!o.boss)p(gold,-25,-10,25,-10,31,2,-31,2);else r(-6,-14,12,5,'#ff473b')}
@@ -700,7 +733,8 @@ let depth=o=>o.x*B+o.y*A;
 poly([[-8.5,-6.5,-.35],[8.5,-6.5,-.35],[8.5,6.5,-.35],[-8.5,6.5,-.35]],'#0c1222','#090c1a',6);
 for(let [x,y] of tiles){let path=walls.has(key(x,y));poly(square(x,y,0,.5),path?'#ad8466':missions[mission][5],path?'#735852' :'#162d3e77');if((x+y)%2)poly(square(x,y,0,.49),'#07173022',null);for(let n=0;n<4;n++){let a=x+.38*Math.sin(x*37+y+n*14),b=y+.38*Math.cos(x+y*61+n*21);poly([[a-.06,b],[a,b-(path?.05:.01),path?0:.1],[a+.08,b+.03]],path?'#60484288':'#97db9277',null)}}
 for(let track of routes)for(let i=0;i<track.length-1;i+=2){let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],'#ffd4a2',null)}
-poly(square(-8,-4,.01,.46),'#e25348');poly(square(8,4,.01,.49),'#aff566');
+for(const track of routes){const [x,y]=route[track[0]];poly(square(x,y,.01,.46),'#e25348')}
+poly(square(8,4,.01,.49),'#aff566');
 if(tab===2)for(let g of guns)if(g.unit){
  let [a,b]=route[g.homeD];poly(square(a,b,.01,.32),'#09211655',types[g.i][2],2)
 }
@@ -723,14 +757,18 @@ for(const jail of guns)if(jail.i===prison)for(const p of jail.inmates)if(p.trave
 }
 for(let f of fx){c.beginPath();c.moveTo(...proj(f.a.x,f.a.y,1));let [tx,ty]=proj(f.b.x,f.b.y,.55);c.lineTo(tx,ty);c.shadowBlur=10;c.shadowColor=f.color;c.lineWidth=3;c.strokeStyle=f.color;c.stroke();c.shadowBlur=0;dot(f.b.x,f.b.y,.55,.09,f.color)}
 for(let g of guns)if(tower(g.i)&&!g.work){if(g.frozen)drawFrost(g);towerStars(g);if(canUpgrade(g))upgradeArrow(g)}
-for(let [x,y,z,t,color] of [[-8,-4,1.5,'▼ TOR','#ff9682'],[8,4,2,'GRUFT','#cdff89']]){
+const nextBoss=wait>0&&wavePlan[wave]?.find(m=>m.boss);
+const mainGate=nextBoss?routes.indexOf(nextBoss.track):0;
+const signs=routes.map((track,j)=>[...route[track[0]],1.5,'▼ TOR'+(routes.length>1?' '+(j+1):''),'#ff9682',j]);
+for(let [x,y,z,t,color,gate] of [...signs,[8,4,2,'GRUFT','#cdff89']]){
 let [u,v]=proj(x,y,z);
-if(x===-8){
+if(x===-8&&gate!==mainGate){
+ u=Math.max(32,Math.min(W-32,u));v=Math.max(16,Math.min(H-6,v));
+}else if(x===-8){
  const upcoming=wait>0;
- const nextBoss=upcoming&&wavePlan[wave]?.find(m=>m.boss);
- t='▼ TOR · Welle '+(upcoming?wave+1:Math.max(1,wave))+'/'+total;
+ t+=' · Welle '+(upcoming?wave+1:Math.max(1,wave))+'/'+total;
  if(upcoming)t+=' in '+Math.ceil(wait)+' s';
- const half=upcoming?92:68,extra=nextBoss?19:0;
+ const half=upcoming?100:75,extra=nextBoss?19:0;
  const hud=$('bossHud');
  const top=hud.hidden?0:hud.offsetHeight+6;
  u=Math.max(half+4,Math.min(W-half-4,u));v=Math.max(22+extra+top,Math.min(H-12,v));
@@ -766,7 +804,7 @@ cv.onpointermove=e=>{hover=grid(e);if(drag&&Math.hypot(e.clientX-drag.x,e.client
 cv.onpointerup=e=>{if(drag&&!drag.moved)build(...grid(e));drag=null};
 cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=null;
 $('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=()=>speed=speed%3+1;
-$('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(confirm('Mission neu beginnen?')){reset();brief()}};
+$('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(!data.won.includes(mission)&&confirm('Mission neu beginnen?')){reset();brief()}};
 $('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
 $('end').oncancel=e=>e.preventDefault();
 window.onkeydown=e=>{if(done||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -779,4 +817,4 @@ if(space||e.key.toLowerCase()==='p'){
 let t=e.key.toLowerCase();if(t==='q'||t==='e')$(t==='q'?'left':'right').click();if(['1','2','3'].includes(t))cards(0,+t-1)};
 let last=performance.now();function frame(now){let dt=Math.min(.1,(now-last)/1000)*speed;last=now;
 while(dt>0){step(Math.min(dt,.02));dt-=.02}render();ui();requestAnimationFrame(frame)}
-reset();city(0);requestAnimationFrame(frame)
+reset();city(done?-1:0);requestAnimationFrame(frame)

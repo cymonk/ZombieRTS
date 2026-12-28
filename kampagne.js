@@ -12,18 +12,16 @@ function goNext(){
  if(next===null){$('after').click();return}
  data.mission=next;save();reset();brief()
 }
-function ways(j){return 1+Number(j>=1)+Number(j>=2)+Number(j>=5)+Number(j>=9)}
+function ways(j){return 1+Number(j>=3)+Number(j>=7)}
+function gateText(j){return ways(j)===1?'1 Tor':ways(j)+' Tore'}
 function path(){
  route.length=0;walls.clear();links=[];
  let nodes=new Map();
- let a=-6+mission%3,b=3+(mission*3)%4,
-     y=-2+mission%5,z=-5+mission%2,p=(mission*2)%3-1;
+ const a=-6+mission%3,b=3+mission%3;
  let layouts=[
- [[a,-4],[a,z],[b,z],[b,y],[a+2,y],[a+2,4]],
- [[a,-4],[a,4]],
- [[a,-4],[a,z],[p,z],[p,5],[6,5],[6,4]],
- [[-7,-4],[-7,3],[b,3],[b,4]],
- [[a,-4],[a,z],[b,z],[b,-3],[7,-3],[7,4]]
+ [[-8,-4],[a,-4],[a,-5],[b,-5],[b,-2],[a+2,-2],[a+2,2],[6,2],[6,4]],
+ [[-8,0],[-6,0],[-6,2],[a+2,2],[a+2,0],[6,0],[6,4]],
+ [[-8,5],[a,5],[a,3],[0,3],[0,5],[6,5],[6,4]]
  ];
  // Gemeinsame Knoten verbinden Wege und erlauben den Wachen, an Kreuzungen abzubiegen.
  function node(x,y){
@@ -31,8 +29,8 @@ function path(){
   if(!nodes.has(k)){nodes.set(k,route.length);route.push([x,y]);links.push([]);walls.add(k)}
   return nodes.get(k)
  }
- routes=layouts.slice(0,ways(mission)).map(points=>{
-  let x=-8,y=-4,ids=[node(x,y)];
+ routes=layouts.slice(0,ways(mission)).map(([[x,y],...points])=>{
+  let ids=[node(x,y)];
   for(let [tx,ty] of [...points,[8,4]]){
    while(x!==tx||y!==ty){
     if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
@@ -65,10 +63,10 @@ const enemyBook={
  sapper:['Sprengmeister','Kostet beim Durchbruch vier Gruftpunkte.'],
  mirror:['Isolator','Fängt 70 % des Blitzschadens ab.'],
  ice:['Eismann','Ab Welle 3. Friert alle 8 s einen Turm im Umkreis von 2,5 Feldern für 2 s ein.'],
- priest:['Pfarrer','Welle 5 · Kostet drei Gruftpunkte. +10 Brains bei Sieg über ihn.'],
+ priest:['Pfarrer','Welle 5 · Heilsegen alle 8 s: heilt sich und Verbündete im Umkreis von 3 Feldern um 8 % ihrer maximalen LP. Kostet drei Gruftpunkte. +10 Brains.'],
  chief:['Feuerwehrhauptmann','Welle 10 · Sein Schild reduziert alle 9 s für 3 s den Schaden um 60 %. Kostet vier Gruftpunkte. +10 Brains.'],
  commander:['Sturmkommandantin','Welle 15 · Alle 8 s nach 1 s Vorwarnung für 2 s dreifaches Tempo, immun gegen Verlangsamung. Kostet vier Gruftpunkte. +10 Brains.'],
- boss:['Bürgermeister','Boss der letzten Welle. Kostet fünf Gruftpunkte. +10 Brains bei Sieg über ihn.']
+ boss:['Bürgermeister','Welle 20 · Ruft bei 75 %, 50 % und 25 % Leben je zwei Schildträger hinter sich. Kostet fünf Gruftpunkte. +10 Brains.']
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
@@ -82,13 +80,13 @@ const defenses={
 function lineup(){
  let list=['basic',...debut.slice(0,mission+1)];
  if(mission>=10)list.push('mirror');
- return [...new Set(['basic',...list.slice(-3),list[1+mission%Math.max(1,list.length-1)]])]
+ return list
 }
 function enemyStats(k,w){
  if(bossStrength[k]){
   const mayor=enemyStats('boss',w);
   const max=Math.round(mayor.max*bossStrength[k]);
-  return {kind:k,[k]:true,boss:true,truck:false,max,life:max,attack:mayor.attack*bossStrength[k]}
+  return {kind:k,[k]:true,boss:true,truck:false,max,life:max,attack:Math.round(mayor.attack*bossStrength[k])}
  }
  let boss=k==='boss',truck=k==='truck'||boss&&mission===11;
  let factor=({fast:.7,shield:1.55,brute:1.65,sapper:.85,basic:1})[k]||1.15;
@@ -101,7 +99,7 @@ function planWaves(){
   let w=i+1,size=10+w*2+mission;
   const group=Array.from({length:size},(_,index)=>{
    let k=w>=3&&index===Math.floor(size/2)?'ice':roster[(index+i)%roster.length];
-   let track=routes[(index+Math.floor(index/routes.length)+w)%routes.length];
+   let track=routes[(index+i)%routes.length];
    return {...enemyStats(k,w),track}
   });
   if(bossWaves[w])group.push({...enemyStats(bossWaves[w],w),track:routes[(w/5-1)%routes.length]});
@@ -110,7 +108,7 @@ function planWaves(){
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=routes.length+' Angriffsweg'+(routes.length===1?'':'e')+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner';
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung';
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{
@@ -124,7 +122,8 @@ function brief(){
 }
 function spawnEnemy(){
  let group=wavePlan[wave-1];
- mobs.push({...group[group.length-count],x:-8,y:-4,d:0,slow:0,age:0});
+ const enemy=group[group.length-count], [x,y]=route[enemy.track[0]];
+ mobs.push({...enemy,x,y,d:0,slow:0,age:0});
  count--;spawn=.82-wave*.024
 }
 function advanceUnits(dt){

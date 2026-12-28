@@ -65,11 +65,15 @@ const enemyBook={
  sapper:['Sprengmeister','Kostet beim Durchbruch vier Gruftpunkte.'],
  mirror:['Isolator','Fängt 70 % des Blitzschadens ab.'],
  ice:['Eismann','Ab Welle 3. Friert alle 8 s einen Turm im Umkreis von 2,5 Feldern für 2 s ein.'],
- priest:['Pfarrer','Boss in Welle 5, 10 und 15. Kostet drei Gruftpunkte. +10 Brains bei Sieg über ihn.'],
+ priest:['Pfarrer','Welle 5 · Kostet drei Gruftpunkte. +10 Brains bei Sieg über ihn.'],
+ chief:['Feuerwehrhauptmann','Welle 10 · Sein Schild reduziert alle 9 s für 3 s den Schaden um 60 %. Kostet vier Gruftpunkte. +10 Brains.'],
+ commander:['Sturmkommandantin','Welle 15 · Alle 8 s nach 1 s Vorwarnung für 2 s dreifaches Tempo, immun gegen Verlangsamung. Kostet vier Gruftpunkte. +10 Brains.'],
  boss:['Bürgermeister','Boss der letzten Welle. Kostet fünf Gruftpunkte. +10 Brains bei Sieg über ihn.']
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
+const bossWaves={5:'priest',10:'chief',15:'commander',20:'boss'};
+const bossStrength={priest:.5,chief:.65,commander:.8};
 const defenses={
  shield:{name:'Nägel',percent:55,types:[0]},
  suit:{name:'Gift',percent:65,types:[1,8]},
@@ -81,9 +85,10 @@ function lineup(){
  return [...new Set(['basic',...list.slice(-3),list[1+mission%Math.max(1,list.length-1)]])]
 }
 function enemyStats(k,w){
- if(k==='priest'){
+ if(bossStrength[k]){
   const mayor=enemyStats('boss',w);
-  return {kind:k,priest:true,boss:true,truck:false,max:mayor.max/2,life:mayor.max/2,attack:mayor.attack/2}
+  const max=Math.round(mayor.max*bossStrength[k]);
+  return {kind:k,[k]:true,boss:true,truck:false,max,life:max,attack:mayor.attack*bossStrength[k]}
  }
  let boss=k==='boss',truck=k==='truck'||boss&&mission===11;
  let factor=({fast:.7,shield:1.55,brute:1.65,sapper:.85,basic:1})[k]||1.15;
@@ -99,7 +104,7 @@ function planWaves(){
    let track=routes[(index+Math.floor(index/routes.length)+w)%routes.length];
    return {...enemyStats(k,w),track}
   });
-  if(w%5===0)group.push({...enemyStats(w===WAVE_COUNT?'boss':'priest',w),track:routes[(w/5-1)%routes.length]});
+  if(bossWaves[w])group.push({...enemyStats(bossWaves[w],w),track:routes[(w/5-1)%routes.length]});
   return group
  })
 }
@@ -107,7 +112,7 @@ function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
  $('plan').textContent=routes.length+' Angriffsweg'+(routes.length===1?'':'e')+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner';
  let foes=$('foes');
- let list=[...roster,'ice','priest','boss'];
+ let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{
   let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
   let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';

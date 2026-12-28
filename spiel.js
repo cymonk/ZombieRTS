@@ -421,6 +421,16 @@ function freezeTower(m,dt){
  nearest.frozen=2;m.frostCD=8;
  fx.push({a:m,b:nearest,color:'#9cfaff',t:.35})
 }
+const phaseLabels={shield:'Schutzschild −60 %',warning:'Sprint in 1 s!',sprint:'Sprint ×3'};
+function bossPhase(m){
+ if(m.chief&&m.age%9<3)return 'shield';
+ if(m.commander){
+  const phase=m.age%8;
+  if(phase>=4&&phase<5)return 'warning';
+  if(phase>=5&&phase<7)return 'sprint'
+ }
+ return ''
+}
 function step(dt){
 if(paused||done||$('upgrade').open||$('brief').open||$('city').open)return;jobs(dt);
 clock+=dt;
@@ -430,12 +440,15 @@ spawnEnemy()}
 let units=advanceUnits(dt);
 for(let m of mobs){
 if(m.ice)freezeTower(m,dt);
-m.age+=dt;if(m.regen)m.life=Math.min(m.max,m.life+dt*m.max*.035);
+m.age+=dt;
+if(m.boss)m.phase=bossPhase(m);
+const sprint=m.phase==='sprint';
+if(m.regen)m.life=Math.min(m.max,m.life+dt*m.max*.035);
 if(m.medic)for(let a of mobs)if(a!==m&&dist(m,a)<1.6)a.life=Math.min(a.max,a.life+dt*9);
 let blocked=melee(m,units,dt);
 m.slow-=dt;if(m.slow<=0)m.slowFactor=.48;let boost=mobs.some(a=>a.officer&&a!==m&&dist(m,a)<1.65);
-if(!blocked)m.d+=dt*(m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit?(m.slowFactor??.48):1)*(boost?1.3:1);
-if(m.d>=m.track.length-1){m.gone=true;hp=Math.max(0,hp-(m.priest?3:m.boss?5:m.sapper?4:m.truck?3:1));if(!hp)return finish();continue}
+if(!blocked)m.d+=dt*(sprint?2.16:m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit&&!sprint?(m.slowFactor??.48):1)*(boost?1.3:1);
+if(m.d>=m.track.length-1){m.gone=true;hp=Math.max(0,hp-(m.priest?3:m.chief||m.commander?4:m.boss?5:m.sapper?4:m.truck?3:1));if(!hp)return finish();continue}
 let j=Math.floor(m.d),[x,y]=route[m.track[j]],[a,b]=route[m.track[j+1]];m.x=x+(a-x)*(m.d-j);m.y=y+(b-y)*(m.d-j)}
 guns=guns.filter(g=>!g.unit||g.life>0);
 mobs=mobs.filter(m=>!m.gone).sort((a,b)=>a.track.length-a.d-b.track.length+b.d);
@@ -452,7 +465,7 @@ const bonus=g.i===0&&rank(0,0)&&g.shots%(4-rank(0,0))===0?1:0;
 const hits=g.i===1||g.i===8?mobs.filter(m=>m.life>0&&dist(m,first)<(g.i===8?blastRadius(g.tier):1.2)):targets.slice(0,targetCount(g)+bonus);
 for(let m of hits){
 if(!g.unit)awardHit(g);
-m.life-=damage(g)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
+m.life-=damage(g)*(m.phase==='shield' ? 0.4 : 1)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
 *(g.i===6?[1,1.3,1.65,2][rank(1,4)]:1)
 *(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1);
 if(g.i===8&&rank(1,5))m.slow=Math.max(m.slow,[0,.7,1.4,2][rank(1,5)]);
@@ -476,7 +489,7 @@ function updateBossHud(){
  const boss=!done&&mobs.find(m=>m.boss&&m.life>0&&!m.gone);
  hud.hidden=!boss;
  if(!boss)return;
- const name=enemyBook[boss.kind][0],hpText=Math.ceil(boss.life)+' / '+boss.max+' LP';
+ const name=enemyBook[boss.kind][0]+(boss.phase?' · '+phaseLabels[boss.phase]:''),hpText=Math.ceil(boss.life)+' / '+boss.max+' LP';
  if($('bossName').textContent!==name)$('bossName').textContent=name;
  if($('bossHealth').textContent!==hpText)$('bossHealth').textContent=hpText;
  $('bossFill').style.transform='scaleX('+Math.min(1,boss.life/boss.max)+')'
@@ -491,7 +504,7 @@ el.classList.toggle('poor',!!msg);
 let tag=el.querySelector('span');if(tag.textContent!==costLabel(i))tag.textContent=costLabel(i);
 let sub=el.querySelector('small'),label=msg||description(i,types[i][3]);
 if(sub.textContent!==label)sub.textContent=label}
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige die grüne Gruft!',info:lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?'Vom roten Tor zur grünen Gruft':wave%5===0?'Welle '+wave+' · '+(wave===total?'Bürgermeister':'Pfarrer')+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige die grüne Gruft!',info:lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?'Vom roten Tor zur grünen Gruft':bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);if(el.textContent!==String(val))el.textContent=val}
 $('go').disabled=!!(count||mobs.length||done)}
 function proj(x,y,z=0){return [W/2+S*(x*A-y*B),H*.51+S*((x*B+y*A)*.62-z*.785)]}
@@ -525,7 +538,7 @@ if(o.worker&&workerSheet.naturalWidth===1792){
  c.restore();return
 }
 if(o.worker||o.life!==undefined||o.unit){
-let z=o.worker||o.unit,shirt=o.worker?gold:o.unit?types[i][2]:o.priest?'#201c36':o.ice?'#148fc9':o.boss?'#7744ad':o.medic?'#fff':o.fast?gold:'#f15d47';
+let z=o.worker||o.unit,shirt=o.worker?gold:o.unit?types[i][2]:o.chief?'#ce3422':o.commander?'#29475d':o.priest?'#201c36':o.ice?'#148fc9':o.boss?'#7744ad':o.medic?'#fff':o.fast?gold:'#f15d47';
 if(o.boss)c.scale(1.42,1.42);if(o.worker)c.scale(.69,.69);
 if(i===11)c.scale(1.24,1.24);if(i===10)c.scale(.86,.86);
 let stride=o.unit&&!o.moving?0:Math.sin(clock*13+(o.d||x))*3;
@@ -534,7 +547,28 @@ r(-11,-25,22,17,shirt);r(-15,-22,6,13,z?skin:'#ffa679');r(9,-22,6,13,z?skin:'#ff
 c.translate(0,-Math.abs(stride));r(-13,-43,26,21,z?skin:'#ffba82');
 e(-6,-32,4,4,'white');e(5,-32,4,4,'white');e(-5,-32,2,2,ink,0);e(6,-32,2,2,ink,0);
 p(ink,-6,-26,6,-27,4,-23,-4,-23);
-if(o.priest){
+if(o.chief){
+ e(0,-44,15,12,'#dc3525');r(-18,-45,36,5,gold);
+ r(-5,-54,10,12,gold);r(-2,-51,4,6,ink,0);
+ r(-11,-17,22,4,'#ffff94',0);r(15,-38,4,37,'#a35831');
+ p('#e6f4f4',12,-43,26,-46,24,-33,12,-36);
+ if(o.phase){
+  c.save();c.shadowBlur=9;c.shadowColor=gold;
+  p('#ffb23044',-26,-49,0,-59,26,-49,24,-14,0,3,-24,-14);
+  c.strokeStyle=gold;c.lineWidth=2;c.stroke();c.restore()
+ }
+}else if(o.commander){
+ p('#b93642',-12,-44,-26,-51,-30,-24,-20,-31,-18,-17,-10,-33);
+ p('#203750',-16,-44,-18,-53,0,-59,18,-53,16,-44);
+ r(-16,-46,32,5,ink);e(0,-50,4,4,gold);
+ r(-15,-25,10,4,gold);r(5,-25,10,4,gold);
+ p('#ee4255',-11,-23,-7,-24,11,-11,6,-10);
+ if(o.phase){
+  const warning=o.phase==='warning';
+  for(let n=0;n<3;n++)r(-31+n*3,-28+n*9,13,3,warning?gold:ice,0);
+  glow(0,-50,warning?gold:ice)
+ }
+}else if(o.priest){
  p('#211c34',-9,-22,9,-22,14,-3,-14,-3);r(-4,-24,8,4,'white',0);
  r(-2,-18,4,12,gold,0);r(-6,-15,12,3,gold,0);
  e(0,-44,14,7,'#eee2cf');e(0,-48,8,4,skin,0);

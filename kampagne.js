@@ -1,0 +1,146 @@
+let wavePlan=[], routes=[], roster=[], links=[], distances=[];
+const RX=8, RY=6;
+function nextStage(){
+ for(let k=1;k<=missions.length;k++){
+  let j=(mission+k)%missions.length;
+  if(unlocked(j)&&!data.won.includes(j))return j
+ }
+ return null
+}
+function goNext(){
+ let next=nextStage();
+ if(next===null){$('after').click();return}
+ data.mission=next;save();reset();brief()
+}
+function ways(j){return 1+Number(j>=1)+Number(j>=2)+Number(j>=5)+Number(j>=9)}
+function path(){
+ route.length=0;walls.clear();links=[];
+ let nodes=new Map();
+ let a=-6+mission%3,b=3+(mission*3)%4,
+     y=-2+mission%5,z=-5+mission%2,p=(mission*2)%3-1;
+ let layouts=[
+ [[a,-4],[a,z],[b,z],[b,y],[a+2,y],[a+2,4]],
+ [[a,-4],[a,4]],
+ [[a,-4],[a,z],[p,z],[p,5],[6,5],[6,4]],
+ [[-7,-4],[-7,3],[b,3],[b,4]],
+ [[a,-4],[a,z],[b,z],[b,-3],[7,-3],[7,4]]
+ ];
+ // Gemeinsame Knoten verbinden Wege und erlauben den Wachen, an Kreuzungen abzubiegen.
+ function node(x,y){
+  let k=key(x,y);
+  if(!nodes.has(k)){nodes.set(k,route.length);route.push([x,y]);links.push([]);walls.add(k)}
+  return nodes.get(k)
+ }
+ routes=layouts.slice(0,ways(mission)).map(points=>{
+  let x=-8,y=-4,ids=[node(x,y)];
+  for(let [tx,ty] of [...points,[8,4]]){
+   while(x!==tx||y!==ty){
+    if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
+    let from=ids.at(-1),to=node(x,y);
+    if(!links[from].includes(to)){links[from].push(to);links[to].push(from)}
+    ids.push(to)
+   }
+  }
+  return ids
+ });
+ distances=route.map((_,start)=>{
+  let row=route.map(()=>Infinity),q=[start];row[start]=0;
+  for(let v of q)for(let w of links[v])if(row[w]===Infinity){row[w]=row[v]+1;q.push(w)}
+  return row
+ })
+}
+const enemyBook={
+ basic:['Räumer','Marschiert direkt zur Gruft.'],
+ fast:['Jogger','Läuft fast doppelt so schnell.'],
+ medic:['Sanitäter','Heilt nahe Verbündete.'],
+ runner:['Sprinter','Legt alle vier Sekunden einen kurzen Spurt ein.'],
+ shield:['Schildträger','Wehrt 55 % des Nagelschadens ab.'],
+ officer:['Offizier','Beschleunigt seine Gruppe um 30 %.'],
+ brute:['Brecher','Schlägt im Nahkampf besonders hart zu.'],
+ suit:['Schutzanzug','Widersteht Gift und Verlangsamung.'],
+ roller:['Rollerfahrer','Beschleunigt ab der Streckenmitte.'],
+ jammer:['Störsender','Verlangsamt Türme im Umkreis von zwei Feldern.'],
+ truck:['Bulldozer','Sehr robust. Kostet drei Gruftpunkte.'],
+ regen:['Mutant','Regeneriert laufend Lebenspunkte.'],
+ sapper:['Sprengmeister','Kostet beim Durchbruch vier Gruftpunkte.'],
+ mirror:['Isolator','Fängt 70 % des Blitzschadens ab.'],
+ boss:['Bürgermeister','Kommt in der letzten Welle. Kostet fünf Gruftpunkte.']
+};
+const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
+const WAVE_COUNT=20;
+const defenses={
+ shield:{name:'Nägel',percent:55,types:[0]},
+ suit:{name:'Gift',percent:65,types:[1,8]},
+ mirror:{name:'Blitz',percent:70,types:[2,9]}
+};
+function lineup(){
+ let list=['basic',...debut.slice(0,mission+1)];
+ if(mission>=10)list.push('mirror');
+ return [...new Set(['basic',...list.slice(-3),list[1+mission%Math.max(1,list.length-1)]])]
+}
+function enemyStats(k,w){
+ let boss=k==='boss',truck=k==='truck'||boss&&mission===11;
+ let factor=({fast:.7,shield:1.55,brute:1.65,sapper:.85,basic:1})[k]||1.15;
+ let max=Math.round((boss?truck?2500:1100:(32+w*10+w*w*1.35)*(truck?3:factor))*(1+mission*.16));
+ let attack=(boss?36:k==='brute'?27:truck?25:k==='shield'?14:k==='fast'?6:9)+mission;
+ return {kind:k,[k]:true,boss,truck,max,life:max,attack,defense:defenses[k]}
+}
+function planWaves(){
+ return Array.from({length:WAVE_COUNT},(_,i)=>{
+  let w=i+1,size=10+w*2+mission;
+  return Array.from({length:size},(_,index)=>{
+   let k=w===WAVE_COUNT&&index===size-1?'boss':roster[(index+i)%roster.length];
+   let track=routes[(index+Math.floor(index/routes.length)+w)%routes.length];
+   return {...enemyStats(k,w),track}
+  })
+ })
+}
+function brief(){
+ $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
+ $('plan').textContent=routes.length+' Angriffsweg'+(routes.length===1?'':'e')+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner';
+ let foes=$('foes');
+ let list=[...roster,'boss'];
+ foes.innerHTML=list.map(k=>{
+  let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
+  let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';
+  return '<article><div class="enemy"><canvas width="160" height="160" aria-label="'+enemyBook[k][0]+'"></canvas><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+enemyBook[k][1]+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
+ }).join('');
+ foes.querySelectorAll('canvas').forEach((el,i)=>object({...enemyStats(list[i],1),portrait:el.getContext('2d')}));
+ foes.scrollTop=0;
+ if(!$('brief').open)$('brief').showModal()
+}
+function spawnEnemy(){
+ let group=wavePlan[wave-1];
+ mobs.push({...group[group.length-count],x:-8,y:-4,d:0,slow:0,age:0});
+ count--;spawn=.82-wave*.024
+}
+function advanceUnits(dt){
+ const units=guns.filter(g=>g.unit);
+ for(let u of units){
+  u.hit=Math.max(0,u.hit-dt);u.engaged=0;
+  const home=u.homeD,here=u.node;
+  let target=home,nearest=Infinity;
+  // Nur im Wachbereich verfolgen. Der kürzeste Weg zurück bleibt bei jedem Abzweig bekannt.
+  for(let m of mobs){
+   if(m.life<=0||m.gone)continue;
+   const n=m.track[Math.round(m.d)];
+   if(distances[home][n]>6)continue;
+   const gap=distances[here][n];
+   if(gap<nearest){nearest=gap;target=dist(m,u)<=reach(u.i)*.85?here:n}
+  }
+  const returning=nearest===Infinity;
+  if(returning&&u.next!=null&&distances[u.next][home]>distances[here][home]){
+   u.next=here;
+  }
+  if(u.next==null&&target!==here){
+   u.next=links[here].find(v=>distances[v][target]<distances[here][target])
+  }
+  u.moving=u.next!=null;
+  if(!u.moving)continue;
+  const [x,y]=route[u.next],dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);
+  const step=troops[u.i].speed*dt*(returning?1.5:1);
+  if(d<=step){u.x=x;u.y=y;u.node=u.next;u.next=null;u.moving=false}
+  else{u.x+=dx*step/d;u.y+=dy*step/d}
+ }
+ return units
+}

@@ -1,0 +1,10 @@
+# Nur die Laufzeitdateien des Spiels und diese Freigabeliste versionieren.
+/*
+!/.gitignore
+!/index.html
+!/kampagne.js
+!/spiel.js
+!/arbeiter.png
+!/stadt-recycling.png
+!/Sieg.png
+!/Niederlage.png

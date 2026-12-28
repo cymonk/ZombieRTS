@@ -1,0 +1,533 @@
+'use strict';
+const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),
+types=[['Nagelschleuder',40,'#ffc266','Schnelle Einzeltreffer',2.45,.43,10],['Giftwerfer',55,'#a5f568','Bremst ganze Gruppen',2.2,1.3,9],['Tesla-Spule',75,'#70dcff','Blitz trifft bis zu 3 Ziele',2.75,1,18],
+
+['Schrottplatz',55,'#ffb666','+8 Schrott alle 5 s · 2×2'],
+['Beinhaus',40,'#ffdfab','+3 Knochen alle 5 s'],
+['Generator',45,'#78dcff','+4 feste Energiekapazität'],
+['Grabwache',0,'#c4ff79','Blockiert zwei Gegner',.8,.65,13],
+['Harpune',85,'#ffb666','Durchschlägt Schilde',3.3,1,56],
+['Seuchenmörser',100,'#abfb74','Großer Wirkungsbereich',3.6,1.8,43],
+['Kettenblitz',110,'#78dcff','Springt auf sechs Ziele',3,1,29],
+['Hetzer',0,'#ffb95e','Schneller Nahkämpfer',.75,.38,10],
+['Gruftkoloss',0,'#70d6ff','Blockiert vier · trifft drei',.95,1.3,25],
+['Knochenschütze',0,'#ff98da','Fernkampf aus zweiter Reihe',3,.85,22]],
+troops={
+6:{cost:8,hp:145,speed:1.55,block:2},
+10:{cost:5,hp:68,speed:3.1,block:1},
+11:{cost:16,hp:345,speed:.95,block:4},
+12:{cost:11,hp:80,speed:1.65,block:1}
+},
+route=[],tiles=[],walls=new Set(),key=(x,y)=>x+','+y,
+missions=[
+['Friedhof','Amtlich unbewohnt','Der Baukonzern will räumen. Baue Türme an den Kurven und einen Schrottplatz.',[3,-3,3,0,-3,0,-3,3],0,'#34605b'],
+['Klinik','Visite um Mitternacht','Sanitäter heilen ihre Nachbarn. Fang sie früh ab.',[-2,-3,-2,2,1,2,1,-2,4,-2,4,3],1,'#365969'],
+['Umspannwerk','Unter Strom','Doppelt so viele Jogger. Nutze Gift und Grabwachen.',[-4,-3,-4,3,-1,3,-1,-2,3,-2,3,3],2,'#445379'],
+['Industriehafen','Schwere Fracht','Schildträger schlucken Nägel. Harpunen knacken die Panzerung.',[4,-3,4,-1,-4,-1,-4,2,2,2,2,3],3,'#635458'],
+['Altstadt','Nachtruhe','Sanitäter und Schilde marschieren gemeinsam.',[-1,-3,-1,-1,-4,-1,-4,3,0,3,0,0,3,0,3,3],4,'#524870'],
+['Rathaus','Letzte Sitzung','Der Bürgermeister hat Verstärkung bestellt. Überstehe sieben Wellen.',[4,-3,4,0,1,0,1,-1,-3,-1,-3,3],5,'#734855'],
+['Chemiewerk','Dicke Luft','Gelbe Schutzanzüge widerstehen Gift und Verlangsamung.',[2,-3,2,-1,-4,-1,-4,2,1,2,1,0,4,0,4,3],6,'#426746'],
+['Bahnhof','Letzter Anschluss','Rollerfahrer beschleunigen auf der zweiten Streckenhälfte.',[-3,-3,-3,2,0,2,0,-3,4,-3,4,3],7,'#51577a'],
+['Kaserne','Im Gleichschritt','Offiziere mit roten Fahnen machen ihre Nachbarn schneller.',[4,-3,4,-1,-2,-1,-2,1,2,1,2,3],8,'#616744'],
+['Steinbruch','Schwertransport','Orange Bulldozer kosten drei Gruftpunkte. Setz Harpunen ein.',[-4,-3,-4,1,-1,1,-1,-3,3,-3,3,1,1,1,1,3],9,'#80604d'],
+['Sendeturm','Funkstille','Störsender mit lila Antennen bremsen Türme im Umkreis von zwei Feldern.',[1,-3,1,1,-3,1,-3,3,3,3,3,-2,5,-2],10,'#4e4876'],
+['Stadtgrenze','Dienstfahrt ins Jenseits','Alle Spezialisten und der Bürgermeister im gepanzerten Dienstwagen.',[4,-3,4,-1,-4,-1,-4,3,0,3,0,1,4,1,4,3],11,'#783f52']
+
+],labs=['Schrottplatz','Giftlabor','Tesla-Labor'],
+saveKey='letzteRuhe.2';
+function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===0?7:6).fill(0)),recycling:[0,0,0],won:[],mission:0}}
+let data=freshSave(),mission=0,tab=0,branch=0,bones,workers,earned,total,production,storageError=false;
+$('wipe').onclick=()=>{
+ if(!confirm('Gesamten Spielstand zurücksetzen? Alle Brains, Forschungen, Missionssiege und das laufende Gefecht gehen unwiderruflich verloren.'))return;
+ data=freshSave();storageError=false;save();
+ angle=aim=.51;hover=drag=null;clock=0;
+ reset();city(0);
+ $('nodes').scrollTop=0;
+ $('warning').textContent=storageError?'Nur für diese Sitzung zurückgesetzt. Speichern fehlgeschlagen.':'Spielstand zurückgesetzt. Du beginnst wieder auf dem Friedhof.';
+};
+try{data=JSON.parse(localStorage.getItem(saveKey))||data}catch{storageError=true}
+// Die bisherigen sechs Freischaltungen eines Gebäudes behalten ihre volle Wirkung.
+if(!data.research)data.research=labs.map((_,i)=>Array.from({length:6},(_,j)=>j<(data.rank?.[i]||0)?(j===1?1:3):0));
+data.research[0][6]??=0;
+data.recycling??=[0,0,0];
+delete data.rank;
+delete data.progress;
+delete data.level;
+function save(){try{localStorage.setItem(saveKey,JSON.stringify(data))}catch{storageError=true}}
+for(let y=-RY;y<=RY;y++)for(let x=-RX;x<=RX;x++)tiles.push([x,y]);
+let guns,mobs,fx,money,hp,wave,count,spawn,wait,paused,speed,done,pick,angle=.51,aim=.51,hover,drag,W,H,S,A,B,clock=0,notice='',expiry=0;
+function select(i){pick=i;[...$('cards').children].forEach((el,j)=>el.classList.toggle('on',i===Number(el.dataset.id)));$('sell').style.color=i<0?'#ffc266':''}
+
+const prices=[[85,195,385],[240,390,620],[120,280,530],[95,220,440],[165,330,590],[260,520,850],[180,420,820]];
+const skills=[
+ [['Doppelschuss','Nägel treffen ein zweites Ziel', ['jeder 3. Schuss','jeder 2. Schuss','jeder Schuss']],
+  ['Harpune','Harpunenturm',['freischalten','+0,3 Reichweite','+0,6 Reichweite']],
+  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  ['Fließband','Schrott je 5 s',['9','10','12']],
+  ['Schnellbau','Bauzeit vor Ort',['4 s','3,25 s','2,5 s']],
+  ['Sperrfeuer','Nachladezeit beider Türme',['−8 %','−16 %','−25 %']],
+  ['Serienbau','Aufschlag pro gesetztem Turm',['8 Schrott','6 Schrott','4 Schrott']]],
+ [['Zäher Schleim','Giftbremse',['2 s','2,5 s','3 s']],
+  ['Seuchenmörser','Mörser',['freischalten','+0,2 Explosionsradius','+0,4 Explosionsradius']],
+  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  ['Knochenmühle','Knochen je 5 s',['4','5','6']],
+  ['Grabritter','Schaden der Grabwache',['+30 %','+65 %','+100 %']],
+  ['Nekrose','Mörser bremst für',['0,7 s','1,4 s','2 s']]],
+ [['Überspannung','Tesla-Spule',['4 Ziele','5 Ziele','6 Ziele']],
+  ['Kettenblitz','Kettenblitzturm',['freischalten','7 Ziele','8 Ziele']],
+  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  ['Dynamo','Kapazität je Generator',['5','6','7']],
+  ['Fernleitung','Reichweite beider Türme',['+0,2','+0,4','+0,6']],
+  ['Überladung','Blitzschaden gegen Fahrzeuge',['+15 %','+30 %','+50 %']]]
+];
+function rank(i,j){return data.research[i][j]}
+function lockedBy(i,j){
+ const parent=[null,0,0,null,3,1,null][j];
+ return parent!==null&&!rank(i,parent)?skills[i][parent][0]:null
+}
+function output(i){return i===3?[8,9,10,12][rank(0,3)]:3+rank(1,3)}
+function reach(i){
+ let bonus=i===7?Math.max(0,rank(0,1)-1)*.3:(i===2||i===9)?rank(2,4)*.2:0;
+ return +((types[i]?.[4]||0)+bonus).toFixed(2)
+}
+function generatorOutput(){return 4+rank(2,3)}
+function energyCapacity(){
+ return 5+guns.filter(g=>g.i===5&&!g.work).length*generatorOutput()
+}
+function freeEnergy(){
+ return energyCapacity()-guns.reduce((used,g)=>used+power(g.i),0)
+}
+let spent=0,placed=0,selectedTower=null;
+const upgradePrices=[25,55,100];
+function tower(i){return i>=0&&i<=2||i>=7&&i<=9}
+function surcharge(){return 10-2*rank(0,6)}
+function price(i){return types[i][1]+(tower(i)?surcharge()*placed:0)}
+function costLabel(i){
+ return troops[i]?troops[i].cost+' Knochen':price(i)+(power(i)?' + '+power(i)+' ⚡':'')
+}
+function towerRange(g){return reach(g.i)+(g.tier||0)*.2}
+function damage(g,tier=g.tier||0){
+ const lab=g.i>=7?g.i-7:g.i;
+ return types[g.i][6]*(1+.3*tier)*(g.unit?1:[1,1.08,1.16,1.25][rank(lab,2)])
+}
+function canUpgrade(g){
+ return tower(g.i)&&!g.work&&g.tier<upgradePrices.length&&data.brains>=upgradePrices[g.tier]
+}
+function upgradePanel(g){
+ selectedTower=g;
+ const cost=upgradePrices[g.tier],balance=data.brains;
+ const fmt=n=>n.toLocaleString('de',{maximumFractionDigits:2});
+ $('towerTitle').textContent=types[g.i][0]+' · Stufe '+(g.tier+1)+'/4';
+ $('upgradeStats').textContent='Schaden '+fmt(damage(g))+(cost?' → '+fmt(damage(g,g.tier+1)):'')+' · Reichweite '+fmt(towerRange(g))+(cost?' → '+fmt(towerRange(g)+.2):'');
+ $('refundHint').textContent='Nur für diesen Turm. Erstattung bei Sieg '+refundRate(true)+' %, bei Niederlage '+refundRate(false)+' %.';
+ $('wallet').innerHTML=brainIcon()+' '+balance+' verfügbar';
+ $('improve').disabled=!cost||balance<cost;
+ $('improve').innerHTML=cost?'Aufwerten für '+brainIcon()+' '+cost+(balance<cost?' · '+(cost-balance)+' fehlen':''):'Maximale Stufe erreicht';
+ if(!$('upgrade').open)$('upgrade').showModal()
+}
+$('back').onclick=()=>$('upgrade').close();
+$('improve').onclick=()=>{
+ const g=selectedTower,cost=upgradePrices[g?.tier];
+ if(!$('upgrade').open||done||!guns.includes(g)||!cost||data.brains<cost)return;
+ data.brains-=cost;spent+=cost;g.tier++;save();ui();$('upgrade').close()
+};
+function missing(i){
+if(i<0)return '';
+let deficits=[[price(i)-money,'Schrott'],[power(i)-freeEnergy(),'Energie'],[(troops[i]?.cost||0)-bones,'Knochen']].filter(([n])=>n>0);
+return deficits.length?'Es fehlen '+deficits.map(([n,t])=>n+' '+t).join(' und '):''}
+function brainIcon(){
+ return document.querySelector('#brains').parentElement.querySelector('svg').outerHTML
+}
+const recycling=[
+ ['Rückgewinnung','Bei jedem Missionsende',[0,5,10,20],[120,240,480]],
+ ['Siegesprämie','Zusätzlich bei Sieg',[0,10,20,30],[210,420,750]],
+ ['Schadensbegrenzung','Zusätzlich bei Niederlage',[0,10,20,30],[160,320,600]]
+];
+function refundRate(win){
+ const j=win?1:2;
+ return recycling[0][2][data.recycling[0]]+recycling[j][2][data.recycling[j]]
+}
+function refundView(){
+ $('intro').textContent='Turm-Upgrades · Sieg '+refundRate(true)+' % · Niederlage '+refundRate(false)+' % · '+(done?'Abgerechnet':'Ausgegeben')+': '+spent+' Gehirne';
+ $('warning').textContent=storageError?'Lokales Speichern nicht verfügbar.':'Nur Turm-Upgrades zählen. Bei Sieg oder Niederlage wird einmal abgerundet. Kein Bonus bei Abbruch oder Neustart.';
+ $('nodes').innerHTML=recycling.map(([name,desc,rates,costs],j)=>{
+  const r=data.recycling[j],cost=costs[r],locked=j>0&&!data.recycling[0];
+  const state=r===3?'owned':locked?'locked':data.brains>=cost?'ready':'short';
+  const label=r===3?'✓ Ausgebaut':brainIcon()+' '+cost+' · '+(locked?'Benötigt Rückgewinnung':data.brains>=cost?'✓ Bezahlbar':(cost-data.brains)+' fehlen');
+  return '<button style="--c:#ff9caf" class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buyRefund('+j+')">'+name+' · '+r+'/3<small>'+desc+' · '+rates[r]+' %'+(cost?' → '+rates[r+1]+' %':'')+'</small><b>'+label+'</b></button>'
+ }).join('')
+}
+function buyRefund(j){
+ const cost=recycling[j][3][data.recycling[j]];
+ if(!cost||data.brains<cost||(j>0&&!data.recycling[0]))return;
+ data.brains-=cost;data.recycling[j]++;save();city(3)
+}
+function city(i=branch){
+branch=i;if(!$('city').open)$('city').showModal();
+$('houses').innerHTML=[...labs,'Gehirnrecycling'].map((name,j)=>{
+ const ranks=j===3?data.recycling:data.research[j];
+ const color=j===3?'#ff9acf':types[j][2];
+ return '<button style="--c:'+color+'" class="'+(j===i?'active':'')+'" onclick="city('+j+')"><span>'+name+' <b>'+ranks.reduce((a,b)=>a+b,0)+'/'+(3*ranks.length)+'</b></span></button>'
+}).join('');
+$('bank').innerHTML=brainIcon()+' '+data.brains;
+$('resume').textContent=done?(hp?(nextStage()!==null?'Nächste Mission starten':'Kampagne abgeschlossen'):'Mission wiederholen'):wave||guns.length?'Zurück zum Gefecht':'Zum Gefecht';
+$('warning').textContent=storageError?'Lokales Speichern nicht verfügbar.':'Die Stadt pausiert das Gefecht. Deine Forschung bleibt erhalten.';
+$('research').className=i>=0?'active':'';
+$('levels').className=i<0?'active':'';
+let nodes=$('nodes');nodes.scrollTop=0;
+if(i===3)return refundView();
+if(i<0){
+$('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Nach dem Friedhof öffnen Klinik und Umspannwerk.';
+nodes.innerHTML=missions.map(([n,t,d],j)=>{
+let ok=unlocked(j);
+return '<button style="--c:'+(!ok?'#687482':data.won.includes(j)?'#bdff78':'#ffc266')+'" '+(ok?'':'disabled')+' onclick="launch('+j+')">'+(j+1)+' · '+n+'<small>'+t+' · '+WAVE_COUNT+' Wellen</small>'+(data.won.includes(j)?'✓ Gewonnen':ok?j===mission&&!done?'Aktive Mission':'Starten':'Gesperrt')+'</button>'}).join('');return}
+$('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
+const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
+nodes.innerHTML=order.map(j=>{
+ const [n,d,values]=skills[i][j];
+ const r=rank(i,j),cost=prices[j][r],parent=lockedBy(i,j);
+ const state=r===3?'owned':parent?'locked':data.brains>=cost?'ready':'short';
+ const label=r===3?'✓ Ausgebaut':brainIcon()+' '+cost+' · '+(parent?'Benötigt '+parent:data.brains>=cost?'✓ Bezahlbar':(cost-data.brains)+' fehlen');
+ return '<button style="--c:'+types[i][2]+'" class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buy('+i+','+j+')">'+n+' · '+r+'/3<small>'+d+' · '+(r===0?values[0]:r===3?values[2]:values[r-1]+' → '+values[r])+'</small><b>'+label+'</b></button>'
+}).join('')}
+function unlocked(j){return !j||data.won.includes(j<3?0:j-1)||j===3&&data.won.includes(1)}
+function buy(i,j){
+ const cost=prices[j][rank(i,j)];
+ if(!cost||lockedBy(i,j)||data.brains<cost)return;
+ data.research[i][j]++;data.brains-=cost;save();cards(tab,pick);city(i)
+}
+function launch(j){
+if(!unlocked(j))return;
+if(j===mission&&!done){$('city').close();if(!wave)brief();return}
+if(!done&&(wave||guns.length)&&!confirm('Aktuelles Gefecht beenden? Brains bleiben erhalten.'))return;
+data.mission=j;save();reset();$('city').close();brief()}
+$('town').onclick=()=>city(Math.max(0,branch));
+$('research').onclick=()=>city(branch>=0?branch:0);
+$('campaign').onclick=$('levels').onclick=()=>city(-1);
+$('resume').onclick=()=>{
+ if(done&&hp&&nextStage()===null){city(-1);return}
+ $('city').close();
+ if(done&&hp)return goNext();
+ if(done){reset()}
+ if(!wave)brief()
+};
+$('briefClose').onclick=()=>$('brief').close();
+$('briefOpen').onclick=brief;
+$('city').onclose=()=>{if(!done&&!wave&&!$('brief').open&&!$('city').open)brief()};
+$('after').onclick=()=>{$('end').close();city(-1)};
+$('city').oncancel=e=>{if(done)e.preventDefault()};
+function power(i){return i===9?12:i===2?5:0}
+function buildTime(){return [5,4,3.25,2.5][rank(0,4)]}
+function description(i,d){
+if(troops[i])return troops[i].hp+' LP · '+d;
+if(i===5)return '+'+generatorOutput()+' feste Energiekapazität';
+if(i===3||i===4)return d.replace(/\d+/,output(i));
+if(i===2||i===9)return 'Blitz trifft bis zu '+(i===2?3+rank(2,0):5+rank(2,1))+' Ziele';
+return d}
+function cards(t,id){
+tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0)],[3,4,5],[6,10,11,12]][t];
+[...$('tabs').children].forEach((el,j)=>{el.className=j===t?'active':'';el.onclick=()=>cards(j)});
+$('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select('+i+')"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
+select(id??list[0])}
+function reset(){
+mission=data.mission;path();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
+$('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
+$('title').textContent=missions[mission][1];$('story').textContent=routes.length+' Angriffsweg'+(routes.length>1?'e':'')+' · '+total+' Wellen';
+spent=0;placed=0;selectedTower=null;guns=[];mobs=[];fx=[];money=190+mission*15+(routes.length-1)*35;hp=10;earned=wave=count=spawn=production=0;bones=12;
+workers=[{x:7,y:4},{x:8,y:3}].map(w=>({...w,home:w}));wait=-1;paused=done=false;speed=1;expiry=0;cards(0);$('end').close();ui()}
+function say(t){notice=t;expiry=performance.now()+2400}
+function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
+function valid(x,y,i){
+for(let dx=0;dx<=(i===3?1:0);dx++)for(let dy=0;dy<=(i===3?1:0);dy++){
+let a=x+dx,b=y+dy;if(Math.abs(a)>RX||Math.abs(b)>RY||walls.has(key(a,b))!==!!troops[i]||guns.some(g=>covers(g,a,b)||g.unit&&route[g.homeD][0]===a&&route[g.homeD][1]===b)||troops[i]&&(a===8&&b===4||a===-8&&b===-4))return false}
+return true}
+function build(x,y){
+if(done||Math.abs(x)>RX||Math.abs(y)>RY)return;
+let g=guns.find(t=>covers(t,x,y));
+if(pick<0){if(!g)return say('Wähle ein Bauwerk oder eine Wache.');
+if(g.i===5&&!g.work&&freeEnergy()<generatorOutput())return say('Generator wird benötigt. Erst einen Blitzturm verkaufen oder einen weiteren Generator fertigstellen.');
+money+=Math.floor((g.paid??0)*.75);if(g.unit)bones+=Math.floor(troops[g.i].cost*.75*g.life/g.max);
+workers.forEach(w=>{if(w.job===g)w.job=null});guns.splice(guns.indexOf(g),1);return}
+if(g&&tower(g.i))return g.work?say('Aufwertung nach Bauabschluss möglich.'):upgradePanel(g);
+if(!valid(x,y,pick))return say(troops[pick]?'Freien Weg ohne zugewiesene Truppe wählen.':pick===3?'Vier freie Felder (2×2) nötig.':'Freies Gelände neben dem Weg wählen.');
+if(missing(pick))return say(missing(pick));
+const paid=price(pick);
+money-=paid;if(tower(pick))placed++;
+let unit=troops[pick];
+if(unit){
+ bones-=unit.cost;
+ let d=route.findIndex(([a,b])=>a===x&&b===y);
+ guns.push({x,y,i:pick,unit:true,life:unit.hp,max:unit.hp,homeD:d,node:d,d,cd:0,hit:0});
+}else{
+ let h=pick===3?.5:0,duration=buildTime();
+ guns.push({x:x+h,y:y+h,i:pick,paid,tier:0,cd:0,work:duration,duration});
+}
+expiry=0}
+function jobs(dt){
+for(let w of workers){
+if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
+const target=w.job||w.home,d=dist(w,target);
+w.walking=d>(w.job?.45:0);
+if(w.walking){
+ w.heading=Math.atan2(target.x-w.x,target.y-w.y);
+ w.phase=((w.phase||0)+dt*22)%16;
+ if(d<=dt*5){w.x=target.x;w.y=target.y;w.walking=false}
+ else{w.x+=(target.x-w.x)*dt*5/d;w.y+=(target.y-w.y)*dt*5/d}
+}else if(w.job&&(w.job.work-=dt)<=0){w.job.work=0;w.job=null}
+else if(!w.job)w.heading=0
+}
+if(wave&&(production+=dt)>=5){production-=5;for(let g of guns)if(!g.work){
+if(g.i===3)money+=output(3);if(g.i===4)bones+=output(4)}}}
+function start(){if(done||count||mobs.length||wave>=total)return;
+if(wait>0)money+=Math.ceil(wait);wave++;count=wavePlan[wave-1].length;wait=-1;spawn=0;paused=false}
+function finish(){
+ if(done)return;
+ done=true;
+ const rate=refundRate(hp>0),refund=Math.floor(spent*rate/100);
+ data.brains+=refund;
+ if(hp&&!data.won.includes(mission))data.won.push(mission);
+ save();
+ $('refundResult').textContent=spent?'Turm-Upgrades: '+spent+' · Erstattung: +'+refund+' Gehirne ('+rate+' %)':'';
+ $('next').hidden=!hp;
+ $('next').textContent=nextStage()!==null?'Nächste Mission starten':'Kampagnenübersicht';
+ $('after').textContent=hp?'Zur Stadt':'Zur Kampagne';
+ let outcome=hp>0?'Sieg':'Niederlage';
+ $('end').className=outcome;
+ $('outcome').src=outcome+'.png';
+ $('outcome').alt=hp?'Jubelnde Zombies vor der Gruft':'Ein Bulldozer zerstört die Gruft';
+ $('result').textContent=outcome+' · '+missions[mission][0];
+ $('score').textContent='Welle '+wave+' / '+total+' · '+earned+' Brains gesammelt';
+ $('end').showModal()
+}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function melee(m,units,dt){
+ m.swing=Math.max(0,(m.swing||0)-dt);
+ let victim=null,gap=.79;
+ for(let u of units){
+  let d=dist(u,m);
+  if(u.life>0&&u.engaged<troops[u.i].block&&d<gap){victim=u;gap=d}
+ }
+ if(!victim)return false;
+ victim.engaged++;
+ if(!m.swing){
+  m.swing=m.fast?.65:1;
+  victim.life-=m.attack;
+  victim.hit=.16;
+  fx.push({a:m,b:victim,color:'#ff5d52',t:.14});
+  if(victim.life<=0)say(types[victim.i][0]+' gefallen!');
+ }
+ return true
+}
+function step(dt){
+if(paused||done||$('upgrade').open||$('brief').open||$('city').open)return;jobs(dt);
+clock+=dt;
+if(wait>=0&&(wait-=dt)<=0)start();
+if(count&&(spawn-=dt)<=0){
+spawnEnemy()}
+let units=advanceUnits(dt);
+for(let m of mobs){
+m.age+=dt;if(m.regen)m.life=Math.min(m.max,m.life+dt*m.max*.035);
+if(m.medic)for(let a of mobs)if(a!==m&&dist(m,a)<1.6)a.life=Math.min(a.max,a.life+dt*9);
+let blocked=melee(m,units,dt);
+m.slow-=dt;let boost=mobs.some(a=>a.officer&&a!==m&&dist(m,a)<1.65);
+if(!blocked)m.d+=dt*(m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit?.48:1)*(boost?1.3:1);
+if(m.d>=m.track.length-1){m.gone=true;hp=Math.max(0,hp-(m.boss?5:m.sapper?4:m.truck?3:1));if(!hp)return finish();continue}
+let j=Math.floor(m.d),[x,y]=route[m.track[j]],[a,b]=route[m.track[j+1]];m.x=x+(a-x)*(m.d-j);m.y=y+(b-y)*(m.d-j)}
+guns=guns.filter(g=>!g.unit||g.life>0);
+mobs=mobs.filter(m=>!m.gone).sort((a,b)=>a.track.length-a.d-b.track.length+b.d);
+for(let g of guns){
+if(g.work||g.i>=3&&g.i<=5)continue;
+if((g.cd-=dt*(mobs.some(m=>m.jammer&&m.life>0&&dist(m,g)<=2)?.55:1))>0)continue;
+let [, ,color,,range,delay,dmg]=types[g.i],targets=mobs.filter(m=>m.life>0&&dist(m,g)<=towerRange(g));
+if(g.unit)targets.sort((a,b)=>dist(a,g)-dist(b,g));
+let first=targets[0];if(!first)continue;
+g.cd=delay*((g.i===0||g.i===7)?[1,.92,.84,.75][rank(0,5)]:1);let last=g;g.shots=(g.shots||0)+1;
+for(let m of g.i===1||g.i===8?mobs.filter(m=>m.life>0&&dist(m,first)<(g.i===8?1.6+.2*rank(1,1):1.2)):targets.slice(0,g.i===11?3:g.i===2?3+rank(2,0):g.i===9?5+rank(2,1):g.i===0&&rank(0,0)&&g.shots%(4-rank(0,0))===0?2:1)){
+m.life-=damage(g)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
+*(g.i===6?[1,1.3,1.65,2][rank(1,4)]:1)
+*(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1);
+if(g.i===8&&rank(1,5))m.slow=Math.max(m.slow,[0,.7,1.4,2][rank(1,5)]);
+if(g.i===1)m.slow=[1.6,2,2.5,3][rank(1,0)];
+fx.push({a:last,b:m,color,t:.15});if(g.i===2||g.i===9)last=m;
+if(m.life<=0){money+=m.boss?30:4;let n=m.boss?10:m.truck?6:m.shield||m.jammer||m.officer||m.roller||m.suit?3:m.fast||m.medic?2:1;earned+=n;data.brains+=n;save()}}}
+fx=fx.filter(f=>(f.t-=dt)>0);mobs=mobs.filter(m=>m.life>0);
+if(wave&&!count&&!mobs.length&&wait<0){if(wave===total)return finish();money+=30;wait=14}}
+function ui(){
+let lack=missing(pick);
+$('info').className=lack?'lack':'';
+for(let el of $('cards').children){
+let i=Number(el.dataset.id),msg=missing(i);
+el.classList.toggle('poor',!!msg);
+let tag=el.querySelector('span');if(tag.textContent!==costLabel(i))tag.textContent=costLabel(i);
+let sub=el.querySelector('small'),label=msg||description(i,types[i][3]);
+if(sub.textContent!==label)sub.textContent=label}
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter':'Ⅱ Pause',speed:speed+'×',go:!wave?'Erste Welle starten':wait>0?'Jetzt rufen  +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige die grüne Gruft!',info:lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):pick===5?'Energie frei / gesamt · Kapazität ab Fertigstellung':!types[pick][4]?'Produktion ab Welle 1 · Kosten in Schrott':'Reichweite '+reach(pick).toLocaleString('de')+' · Aufschlag +'+placed*surcharge()+' Schrott · Turm anklicken zum Aufwerten',msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?'Vom roten Tor zur grünen Gruft':wave===total?'Letzte Welle · Der Bürgermeister kommt!':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+let el=$(id);if(el.textContent!==String(val))el.textContent=val}
+$('go').disabled=!!(count||mobs.length||done)}
+function proj(x,y,z=0){return [W/2+S*(x*A-y*B),H*.51+S*((x*B+y*A)*.62-z*.785)]}
+function poly(points,color,stroke='#121729',width=1){c.beginPath();for(let t of points)c.lineTo(...proj(...t));c.closePath();c.fillStyle=color;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function square(x,y,z,r){return [[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z]]}
+function box(x,y,z,r,h,color){
+let a=square(x,y,z,r),b=square(x,y,z+h,r);
+for(let i of [A>0?2:0,B>0?1:3]){let j=(i+1)%4,v=[a[i],a[j],b[j],b[i]];poly(v,color);poly(v,i%2?'#08122e88':'#08122e44',null)}
+poly(b,color)}
+function dot(x,y,z,r,color){let [u,v]=proj(x,y,z);c.beginPath();c.arc(u,v,S*r,0,7);c.fillStyle=color;c.fill()}
+
+// Aus bauarbeiter_animated.glb, Walk_Loop. Zeilen = Blickwinkel, Spalten = Laufphase.
+const workerSheet=new Image();
+workerSheet.src='arbeiter.png';
+const mapContext=c;
+function object(o){
+let c=o.portrait||mapContext;
+let {x,y,i}=o,[u,v]=o.portrait?[80,140]:proj(x,y),ink='#0b1020',stone='#78778f',lime='#c3ff65',gold='#ffc355',ice='#6bedff',skin='#93c971';
+c.save();c.translate(u,v);let scale=o.portrait?(o.boss?1.42:2.05):S/64;c.scale(scale,scale);c.lineJoin='round';c.lineCap='round';
+function paint(col,w=2){c.fillStyle=col;c.fill();if(w){c.strokeStyle=ink;c.lineWidth=w;c.stroke()}}
+function p(col,...pts){c.beginPath();for(let j=0;j<pts.length;j+=2)c.lineTo(pts[j],pts[j+1]);c.closePath();paint(col)}
+function r(a,b,w,h,col){c.beginPath();c.roundRect(a,b,w,h,2);paint(col)}
+function e(a,b,w,h,col,l=2){c.beginPath();c.ellipse(a,b,w,h,0,0,7);paint(col,l)}
+function glow(a,b,col){c.shadowBlur=14;c.shadowColor=col;e(a,b,4,4,col,0);c.shadowBlur=0}
+function skull(a,b,col){e(a,b,10,9,col);r(a-5,b+4,10,7,col);e(a-4,b,3,3,ink,0);e(a+4,b,3,3,ink,0)}
+e(0,0,o.tree||o.home?29:19,8,'#07132388',0);
+if(o.worker&&workerSheet.naturalWidth===1792){
+ let row=(Math.round(((o.heading??0)-angle)*8/Math.PI)%16+16)%16;
+ let frame=o.walking?Math.floor(o.phase):0;
+ c.drawImage(workerSheet,frame*112,row*112,112,112,-52,-79,104,104);
+ c.restore();return
+}
+if(o.worker||o.life!==undefined||o.unit){
+let z=o.worker||o.unit,shirt=o.worker?gold:o.unit?types[i][2]:o.boss?'#7744ad':o.medic?'#fff':o.fast?gold:'#f15d47';
+if(o.boss)c.scale(1.42,1.42);if(o.worker)c.scale(.69,.69);
+if(i===11)c.scale(1.24,1.24);if(i===10)c.scale(.86,.86);
+let stride=o.unit&&!o.moving?0:Math.sin(clock*13+(o.d||x))*3;
+r(-9,-12,7,12+stride,ink);r(2,-12,7,12-stride,ink);
+r(-11,-25,22,17,shirt);r(-15,-22,6,13,z?skin:'#ffa679');r(9,-22,6,13,z?skin:'#ffa679');
+c.translate(0,-Math.abs(stride));r(-13,-43,26,21,z?skin:'#ffba82');
+e(-6,-32,4,4,'white');e(5,-32,4,4,'white');e(-5,-32,2,2,ink,0);e(6,-32,2,2,ink,0);
+p(ink,-6,-26,6,-27,4,-23,-4,-23);
+if(o.boss){r(-12,-58,24,17,ink);r(-16,-44,32,4,gold)}
+else if(!z||o.worker){e(0,-42,14,9,o.medic?'white':o.fast?'#ee713f':gold);r(-16,-43,32,5,o.medic?'white':shirt)}
+else if(i===11){r(-15,-48,30,10,stone);r(-21,-24,14,24,stone);r(10,-24,14,24,stone);r(-10,-17,20,5,ice)}
+else if(i===10){p(gold,-10,-42,-13,-55,-2,-46,5,-55,9,-42);p('white',10,-9,24,-22,14,-7)}
+else if(i===12){r(-14,-46,28,8,'#853979');r(12,-24,25,5,'#ca8851');p('white',35,-27,44,-22,35,-17);r(21,-32,4,22,stone)}
+else{r(-10,-47,15,7,'#ff93b9');r(13,-34,4,32,'#96614f');p(stone,10,-34,14,-45,20,-34)}
+if(o.medic){r(-2,-50,4,11,'red');r(-6,-47,12,4,'red')}
+if(o.runner){r(-15,-42,30,7,'#ed4abf');p('#fee863',-17,-27,-29,-14,-21,-14,-26,-6)}
+if(o.brute){r(-19,-20,12,16,stone);r(9,-20,12,16,stone)}
+if(o.regen){r(-13,-40,26,10,'#39d8b3');glow(0,-35,lime)}
+if(o.sapper){for(let a of [-9,-2,5])r(a,-25,6,15,'#ed322d');glow(6,-26,gold)}
+if(o.mirror){r(-16,-42,32,14,ice);r(-12,-38,24,5,ink)}
+if(o.suit){r(-15,-46,30,25,gold);r(-12,-40,24,10,'#194353');r(-6,-32,12,10,stone)}
+if(o.officer){r(14,-55,3,51,ink);p('#ff3455',16,-55,36,-50,16,-40)}
+if(o.jammer){r(12,-44,7,30,'#ab63ff');glow(15,-46,'#ff77ff');e(15,-46,8,8,'#ce6cff77')}
+if(o.roller){r(-18,-5,37,5,ice);r(14,-24,3,22,ice);for(let a of [-12,13])e(a,0,5,5,ink)}
+if(o.truck){r(-25,-26,50,24,o.boss?'#474762':'#e87a2b');r(-19,-24,38,10,'#28495d');
+for(let a of [-17,17]){e(a,-3,8,8,ink);glow(a,-13,gold)}
+if(!o.boss)p(gold,-25,-10,25,-10,31,2,-31,2);else r(-6,-14,12,5,'#ff473b')}
+if(o.shield)p('#839ab7',0,-24,18,-26,17,-8,9,-2,0,-8);
+if(o.unit){
+ if(o.hit>0)e(0,-24,21,24,'#ff453999',0);
+ c.fillStyle=ink;c.fillRect(-18,-62,36,7);c.fillStyle=lime;c.fillRect(-17,-61,34*o.life/o.max,5)
+}
+if(!z&&!o.portrait){let h=o.boss?-67:-56;c.fillStyle=ink;c.fillRect(-15,h,30,5);c.fillStyle=o.slow>0&&!o.suit?lime:'#ff7869';c.fillRect(-14,h+1,28*Math.max(0,o.life/o.max),3)}
+}else if(o.tree){
+r(-4,-38,8,38,'#73484e');for(let j=0;j<3;j++){c.translate(0,-18);let w=26-j*4;p(['#133c43','#17605c','#28857a'][j],-w,-10,2,-54,w,-10,6,-16,0,-9);p('#123044',2,-50,w,-10,5,-16)}
+}else if(o.grave){c.rotate(x*.025);r(-12,-28,24,28,stone);e(0,-28,12,9,stone);r(-2,-30,4,22,ink);r(-7,-24,14,4,ink);r(-16,-6,32,7,'#4e5268')}
+else if(o.work){r(-20,-14,40,13,'#9b6147');for(let a of [-15,0,15])r(a,-25,5,27,gold);c.fillStyle=lime;c.fillRect(-20,-32,40*(1-o.work/o.duration),4)}
+else if(o.home||i===3||i===4){
+if(i===3)c.scale(1.35,1.35);
+let col=i===3?gold:o.home?lime:'#ffdfbc';
+r(-24,-43,48,42,i===3?'#ae6248':stone);p('#46425f',24,-42,33,-51,33,-10,24,-1);
+r(13,-65,11,26,'#615068');r(10,-66,17,6,'#a4949b');
+p(i===3?'#ce683b':'#514577',-32,-39,-4,-70,30,-39);
+p('#312d4c',-4,-70,8,-76,38,-48,30,-39);
+r(-11,-30,19,30,ink);e(-2,-29,9,8,ink);r(-7,-28,10,26,col);
+for(let a of [-18,16]){r(a-4,-31,8,17,ink);glow(a,-25,col)}
+if(i===3){e(-4,-48,12,12,stone);e(-4,-48,5,5,ink);r(-31,-15,14,15,gold)}
+else skull(-3,-48,col);
+}else{
+let col=types[i][2];e(0,-6,27,13,'#414057');r(-19,-29,38,23,'#595978');e(0,-28,23,11,col);
+for(let a of [-12,0,12])r(a-2,-20,5,10,col);
+if(i===0||i===7){e(0,-39,16,15,'#af6340');p(stone,0,-48,27,-58,31,-47,5,-33);e(28,-52,5,7,ink);if(i===7)p(gold,23,-60,42,-59,28,-45)}
+else if(i===1||i===8){e(0,-44,17,18,'#5e9f48');e(-4,-48,11,11,col,0);r(-8,-65,16,7,stone);for(let a of [-7,6])e(a,-73+5*Math.sin(clock*4+a),4,4,col)}
+else{r(-5,-62,10,35,stone);for(let j=0;j<3;j++)e(0,-36-j*9,15-j*2,4,col);e(0,-64,10,10,ice);glow(-2,-67,'white');if(i===5)p(gold,2,-36,-10,-20,-2,-20,-5,-9,10,-26,3,-26)}
+if(i>=7)skull(0,-20,'#fff2c4')}
+
+c.restore()}
+function towerStars(g){
+ const [x,y]=proj(g.x,g.y),radius=Math.max(3,Math.min(5,S*.11));
+ c.save();c.lineJoin='round';c.lineWidth=1.6;c.strokeStyle='#271803';c.fillStyle='#ffdb51';
+ for(let j=0;j<=g.tier;j++){
+  const center=x+(j-g.tier/2)*radius*2.15;
+  c.beginPath();
+  for(let k=0;k<10;k++){
+   const a=k*Math.PI/5,r=radius*(k%2?.48:1);
+   c.lineTo(center+Math.sin(a)*r,y+S*.04-Math.cos(a)*r)
+  }
+  c.closePath();c.stroke();c.fill()
+ }
+ c.restore()
+}
+function upgradeArrow(g){
+ const [x,y]=proj(g.x,g.y),r=Math.max(6,Math.min(10,S*.19));
+ c.save();c.translate(x,Math.max(r+2,y-S*1.17-r));c.scale(r,r);
+ c.beginPath();c.moveTo(0,-1);c.lineTo(1,.1);c.lineTo(.42,.1);c.lineTo(.42,.95);
+ c.lineTo(-.42,.95);c.lineTo(-.42,.1);c.lineTo(-1,.1);c.closePath();
+ c.lineWidth=3/r;c.lineJoin='round';c.strokeStyle='#082518';c.stroke();
+ c.fillStyle='#78ff46';c.fill();c.restore()
+}
+function render(){
+W=cv.clientWidth;H=cv.clientHeight;let d=Math.min(devicePixelRatio,2);
+if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
+angle+=(aim-angle)*.18;A=Math.cos(angle);B=Math.sin(angle);S=Math.min(W/23.1,Math.max(1,H-50)/15.4);
+let depth=o=>o.x*B+o.y*A;
+poly([[-8.5,-6.5,-.35],[8.5,-6.5,-.35],[8.5,6.5,-.35],[-8.5,6.5,-.35]],'#0c1222','#090c1a',6);
+for(let [x,y] of tiles){let path=walls.has(key(x,y));poly(square(x,y,0,.5),path?'#ad8466':missions[mission][5],path?'#735852' :'#162d3e77');if((x+y)%2)poly(square(x,y,0,.49),'#07173022',null);for(let n=0;n<4;n++){let a=x+.38*Math.sin(x*37+y+n*14),b=y+.38*Math.cos(x+y*61+n*21);poly([[a-.06,b],[a,b-(path?.05:.01),path?0:.1],[a+.08,b+.03]],path?'#60484288':'#97db9277',null)}}
+for(let track of routes)for(let i=0;i<track.length-1;i+=2){let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],'#ffd4a2',null)}
+poly(square(-8,-4,.01,.46),'#e25348');poly(square(8,4,.01,.49),'#aff566');
+if(tab===2)for(let g of guns)if(g.unit){
+ let [a,b]=route[g.homeD];poly(square(a,b,.01,.32),'#09211655',types[g.i][2],2)
+}
+if(hover&&!drag){
+let [x,y]=hover,g=guns.find(t=>covers(t,x,y));
+if(Math.abs(x)<=RX&&Math.abs(y)<=RY){let [u,v]=proj(x,y),r=S*(g?towerRange(g):reach(pick));
+c.beginPath();c.ellipse(u,v,r,r*.62,0,0,7);c.fillStyle='#e2ffd61a';c.fill();c.strokeStyle='#e2ffd687';c.stroke();let h=pick===3?.5:0;poly(square(x+h,y+h,.01,.48+h),!valid(x,y,pick)||missing(pick)||pick<0?'#fc745a88':'#caff8c88','#fff')}}
+let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),{x:8,y:4,home:true}];
+for(let j=-8;j<=8;j+=2)for(let y of [-7,7])objects.push({x:j,y,tree:(j+y)%4===0,grave:true});
+for(let x of [-9,9])for(let y of [-1,1])objects.push({x,y,grave:true});
+objects.sort((a,b)=>depth(a)-depth(b)).forEach(object);
+for(let f of fx){c.beginPath();c.moveTo(...proj(f.a.x,f.a.y,1));let [tx,ty]=proj(f.b.x,f.b.y,.55);c.lineTo(tx,ty);c.shadowBlur=10;c.shadowColor=f.color;c.lineWidth=3;c.strokeStyle=f.color;c.stroke();c.shadowBlur=0;dot(f.b.x,f.b.y,.55,.09,f.color)}
+for(let g of guns)if(tower(g.i)&&!g.work){towerStars(g);if(canUpgrade(g))upgradeArrow(g)}
+for(let [x,y,z,t,color] of [[-8,-4,1.5,'▼ TOR','#ff9682'],[8,4,2,'GRUFT','#cdff89']]){
+let [u,v]=proj(x,y,z);
+if(x===-8&&wait>0){
+ t='Welle '+(wave+1)+' in '+Math.ceil(wait)+' s';
+ u=Math.max(66,Math.min(W-66,u));v=Math.max(24,v);
+ color=wait<=4?'#ff957d':'#d5ff91';
+ c.fillStyle='#0c1526ef';c.fillRect(u-61,v-18,122,27);
+ c.fillStyle=color;c.fillRect(u-60,v+6,120*wait/14,3)
+}
+if(x===8){
+ c.fillStyle='#07101c';c.fillRect(u-32,v+3,64,9);
+ c.fillStyle=hp>5?'#bafd63':hp>2?'#ffc354':'#ff6557';c.fillRect(u-30,v+5,hp*6,5);
+ t+=' '+hp+'/10'
+}
+c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#141827';c.strokeText(t,u,v);c.fillStyle=color;c.fillText(t,u,v)}}
+function grid(e){let r=cv.getBoundingClientRect(),u=(e.clientX-r.left-W/2)/S,v=(e.clientY-r.top-H*.51)/S/.62;return [Math.round(u*A+v*B),Math.round(v*A-u*B)]}
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,a:angle};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{hover=grid(e);if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;angle=aim=drag.a+(e.clientX-drag.x)*.009}};
+cv.onpointerup=e=>{if(drag&&!drag.moved)build(...grid(e));drag=null};
+cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=null;
+$('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=()=>speed=speed%3+1;
+$('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(confirm('Mission neu beginnen?')){reset();brief()}};
+$('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
+$('end').oncancel=e=>e.preventDefault();
+window.onkeydown=e=>{if(done||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey)return;if(e.code==='Space'||e.key===' '){
+ e.preventDefault();
+ if(!e.repeat)$('pause').click();
+ return
+}
+let t=e.key.toLowerCase();if(t==='q'||t==='e')$(t==='q'?'left':'right').click();if(['1','2','3'].includes(t))cards(0,+t-1)};
+let last=performance.now();function frame(now){let dt=Math.min(.1,(now-last)/1000)*speed;last=now;
+while(dt>0){step(Math.min(dt,.02));dt-=.02}render();ui();requestAnimationFrame(frame)}
+reset();city(0);requestAnimationFrame(frame)

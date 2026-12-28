@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Letzte Ruhe · Amtlich unbewohnt</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131f;color:#faf4db;font:15px system-ui}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:14px 3%;background:#151928}header{border-bottom:1px solid #394057}strong{font:italic 30px Impact,Franklin Gothic Heavy,sans-serif;font-weight:1000;letter-spacing:-1px;color:#c3fc78;margin-right:auto}b{color:#c3fc78}small{color:#b4bed0;font-size:13px}header span{padding:7px 12px;background:#242a3c;border-radius:7px}main{display:grid;grid-template-columns:1fr 300px;min-height:calc(100dvh - 135px)}section{position:relative;background:radial-gradient(ellipse,#34445b,#171c31 68%,#101521);min-height:440px}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}aside{padding:22px;background:#191e2f;border-left:1px solid #373e56}h2{font-size:22px;margin:6px 0 15px}p{color:#c4cde1;line-height:1.45}button{background:#292f45;border:1px solid #464e66;border-radius:9px;padding:10px 14px;color:inherit;font:inherit;font-weight:bold;cursor:pointer}button:hover{filter:brightness(1.25)}button:disabled{opacity:.5;cursor:default}.card,#go{width:100%;margin:5px 0;text-align:left}.card small{display:block;font-weight:400;margin-top:4px}.card span{float:right}.card{border-left:5px solid var(--c)}.on{background:#374252;outline:2px solid var(--c)}#go{background:#c3fc78;color:#162120;text-align:center;padding:15px}#msg{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#101627df;padding:9px 16px;border-radius:20px;pointer-events:none;width:max-content;max-width:95%}footer{justify-content:center}#info{min-height:44px}dialog{background:#21283b;color:white;border:2px solid #c3fc78;border-radius:16px;text-align:center}dialog::backdrop{background:#08091bbf}@media(max-width:780px){main{display:block}section{min-height:55vh}aside{padding:12px}header{gap:4px}header span{padding:5px}}
+body{background:#09151c}header,footer,aside{background:#101c26}header span{background:#20313b}button{background:#20323e;border-color:#435563}strong,h2,h1{font-family:Impact,system-ui;text-transform:uppercase;letter-spacing:1px}button:hover,.on{border-color:#cdff78}button{padding:7px 10px}.card{margin:3px 0}.card small{font-size:12px}aside{padding:14px}p{margin:8px 0}main{grid-template-columns:1fr 310px}section{background:radial-gradient(ellipse,#36645e 0%,#132638 70%,#09131d)}section:before{content:'';position:absolute;inset:0;background:url(stadt-recycling.png) center/cover;opacity:.11}dialog{background:#10202c;max-width:94vw}#city{width:1120px;padding:0;border:1px solid #61777a;text-align:left}#sky{background:linear-gradient(#07142199,transparent 35%,transparent 62%,#10202c),url(stadt-recycling.png) center/100% 100%;aspect-ratio:16/8;position:relative}#sky h1{margin:0;padding:2% 3%;font-size:clamp(20px,4vw,55px);text-shadow:3px 4px #09111c;color:#d4ff79}#houses{position:absolute;inset:24% 0 5%;display:flex}#houses button{width:33.33%;display:flex;align-items:end;justify-content:center;background:transparent;border:0;padding:0}#houses span{background:#0b1826ef;padding:10px;border:2px solid var(--c);border-radius:8px;color:var(--c)}#houses button:hover,#houses .active{background:linear-gradient(transparent 45%,#daff7033)}#panel{padding:12px 3% 22px}.row button.active,.primary{background:#c3fc78;color:#11212a}#nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}#nodes button{text-align:left;padding:13px;border-left:4px solid var(--c)}#nodes small{display:block;margin:6px 0}#nodes button:disabled{opacity:.68}#nodes .owned{background:#24473e}#bank{margin-left:auto;color:#ffabae}#tabs{gap:4px}#tabs button{flex:1;font-size:13px}#msg{text-align:center}#crew{color:#ffd47f}#warning{color:#ff9797}@media(max-width:680px){#nodes{grid-template-columns:1fr}#houses span{font-size:11px;padding:4px}#city{max-height:92dvh}header,footer{gap:5px;font-size:12px}strong{font-size:22px}}
+@media(min-width:900px){#city{width:clamp(820px,calc(190dvh - 550px),1120px)}}
+@media(min-width:781px){#cards{max-height:calc(100dvh - 470px);min-height:180px;overflow:auto}}
+body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header,footer{padding:7px 1.4%;gap:6px}header span{padding:6px 8px}
+main,section,aside,#cards{min-height:0;min-width:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px}
+aside{display:flex;flex-direction:column;overflow:auto;gap:6px;padding:12px}
+aside>*{flex:none}aside p,aside h2,#go{margin:0}#info{min-height:0;font-size:13px}
+#cards{flex:1 1 auto;min-height:68px;max-height:none;overflow:auto;padding:2px;scrollbar-width:thin}
+#go{padding:10px}#msg{bottom:4px;padding:5px 10px;font-size:13px}
+.poor small,.lack,.poor span{color:#ffad98}
+#city{max-height:94dvh;display:none;overflow:hidden}
+#city[open]{display:flex;flex-direction:column}
+#sky{flex:none;max-height:46dvh;background-size:cover;background-position:center 55%}
+#panel{min-height:0;display:flex;flex-direction:column;padding:10px 2%}
+#nodes{min-height:0;overflow:auto;margin:4px 0;gap:6px;scrollbar-width:thin}
+#nodes button{padding:8px}#nodes small{margin:3px 0}
+#panel .row{gap:5px}#intro,#warning{font-size:13px}
+@media(max-height:740px),(max-width:1100px){
+body,button{font-size:13px}header,footer{gap:4px;padding:4px}strong{font-size:21px}
+header span,button{padding:5px 7px}aside{padding:7px;gap:4px}h2{font-size:18px}
+#sky{max-height:36dvh}#sky h1{font-size:27px}#houses span{padding:5px}
+#nodes button{padding:6px}#intro{margin:4px 0}.card{padding:6px}
+}
+@media(max-width:780px) and (orientation:portrait){
+main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) min(42dvh,350px)}
+aside{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(60px,1fr) auto auto}
+#district,#story,#hint,#go+p{display:none}#title,#tabs,#cards{grid-column:span 2}
+#title{font-size:15px}#info,#crew{font-size:11px}aside .row:last-child{gap:3px;justify-content:center}
+#go{padding:4px}footer small{display:none}header span{font-size:11px}
+#sky{max-height:25dvh}#nodes{grid-template-columns:1fr}#panel button{font-size:12px}
+}
+@media(max-height:530px){
+#sky{max-height:27dvh}#warning,#story,#district,aside #go+p,footer small{display:none}
+#sky h1{font-size:16px;padding:3px}#panel{padding:4px}
+aside{gap:2px}main{grid-template-columns:minmax(0,1fr) 245px}
+#go{padding:4px}#crew,#info{font-size:11px}header span{font-size:11px}
+}
+@media(max-height:360px){aside h2,#crew{display:none}#cards{min-height:45px}#msg{font-size:11px}}
+@media(max-width:780px) and (orientation:portrait){#story{display:block;grid-column:span 2;font-size:11px}aside{grid-template-rows:auto auto auto minmax(60px,1fr) auto auto}}
+#wipe{color:#ffada2;border-color:#94514e;background:#372329}
+#end{--accent:#c3fc78;width:min(760px,92vw,calc(155dvh - 200px));min-width:min(310px,92vw);padding:0 0 15px;border-color:var(--accent);max-height:94dvh}
+#end.Niederlage{--accent:#ff8269}
+#outcome{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#result{color:var(--accent);font-size:clamp(20px,4dvh,36px);margin:10px 0 0}
+#end .primary{background:var(--accent)}
+@media(max-height:400px){#end{padding-bottom:5px}#result,#score{margin:2px}}
+header span{display:inline-flex;align-items:center;gap:4px}header svg{width:24px;height:24px}
+#brief{width:960px;max-height:92dvh;overflow:hidden;padding:15px}
+#brief[open]{display:flex;flex-direction:column}
+#briefTitle{margin:4px}#plan{margin:0 0 8px}
+#foes{overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left;scrollbar-width:thin}
+#foes article{border:1px solid #425468;background:#192e3c;border-radius:10px;padding:10px;display:flex;flex-direction:column;justify-content:space-between}
+.enemy{display:flex;gap:10px;align-items:center;color:#cedee6;font-size:13px;margin-bottom:8px}
+.enemy canvas{position:static;width:70px;height:70px;flex:none;border-radius:50%;background:radial-gradient(#466372,#0e1b2a);cursor:default;touch-action:auto}
+.enemy h3{margin:0 0 3px;color:#fff4d6;font-size:17px}
+.enemy em{color:#ffcb81;font-style:normal;white-space:nowrap}
+.stats{display:flex;gap:3px 12px;flex-wrap:wrap;margin-top:6px}
+.stats span{white-space:nowrap}
+#briefClose{margin-top:10px}
+#bank svg,#nodes svg{vertical-align:middle;width:21px;height:21px}
+#nodes .ready{outline:2px solid #bdf879;outline-offset:-2px;background:#224434}
+#nodes .short:disabled{opacity:1}#nodes .short b{color:#ffac98}#nodes .locked b{color:#bfcbd2}
+@media(max-width:920px){#foes{grid-template-columns:1fr}#brief{width:540px}}
+@media(max-width:500px),(max-height:450px){#brief{padding:7px}#foes article{padding:5px}.enemy canvas{width:52px;height:52px}#briefTitle{font-size:16px}#brief>small{display:none}}
+@media(max-width:1250px){header span{padding:4px}header svg{width:19px;height:19px}header strong{font-size:20px}}
+@media(max-width:1120px){header span label{display:none}header strong{display:none}}
+@media(max-width:660px){header{justify-content:center}header button{font-size:11px}footer{gap:2px}footer button{padding:4px;font-size:11px}}
+#upgrade{width:430px;padding:22px}#upgrade svg{width:23px;height:23px;vertical-align:middle}
+#upgradeStats{color:#c3fc78;font-weight:bold}#upgrade small{display:block;margin:12px auto;max-width:330px}
+#upgrade .row{justify-content:center}#wallet{color:#ffabb2}
+#refundResult{font-size:13px;color:#ffb2be}#refundResult:empty{display:none}
+#end{width:min(760px,92vw,calc(155dvh - 260px))}
+@media(max-height:400px){#outcome{max-height:42dvh}}
+#houses button{width:25%;min-width:0}#houses span{max-width:100%;padding:6px 9px}#houses b{display:block;color:#fff;font-size:12px}
+#sky{background-size:100% 100%,100% auto;background-position:center,center 49%}
+@media(max-width:700px){#houses span{font-size:clamp(9px,2.1vw,12px);padding:3px;overflow-wrap:anywhere}#houses b{font-size:10px}}
+</style>
+<header><strong>LETZTE RUHE</strong><button id="town">Stadt · Skilltree</button><button id="campaign">Missionen</button><span title="Gruft"><svg role="img" aria-label="Gruft" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#b9aaca" d="M6 36V16L20 5L34 16V36Z"/><path fill="#60537e" d="M2 19L20 2L38 19H32L20 10L8 19Z"/><path fill="#c6ff6a" d="M14 36V26A6 6 0 0 1 26 26V36Z"/></svg><label>Gruft</label> <b id="hp"></b></span><span title="Schrott"><svg role="img" aria-label="Schrott" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#dd803d" d="M17 3h7l1 6 5 2 5-3 4 7-5 4v5l4 4-5 6-5-3-5 2-1 5h-8l-1-6-4-3-5 2-3-7 5-3v-6l-3-4 5-5 5 3 4-1Z"/><circle cx="20" cy="20" r="11" fill="#ffbe63"/><circle cx="20" cy="20" r="5" fill="#334558"/></svg><label>Schrott</label> <b id="cash"></b></span><span title="Knochen"><svg role="img" aria-label="Knochen" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fff1c8" d="M6 26C1 20 9 15 13 20L23 10C18 2 31-2 32 7C42 8 38 21 30 16L19 27C25 35 12 40 11 33C2 37-2 26 6 26Z"/><path stroke="#cca576" d="M15 27 28 14"/></svg><label>Knochen</label> <b id="bone"></b></span><span title="Energie"><svg role="img" aria-label="Energie" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#68e9ff" d="M18 2H34L23 16H35L8 38L16 23H5Z"/><path fill="#fff8b6" stroke="none" d="M20 5H28L17 19H26L15 29L20 20H11Z"/></svg><label>Energie</label> <b id="power"></b></span><span title="Brains"><svg role="img" aria-label="Brains" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#ff8fa9" d="M20 6Q10 0 7 11Q-1 16 4 23Q1 33 12 33Q17 39 21 34Q30 39 33 30Q42 26 36 17Q39 9 30 8Q26 1 20 6Z"/><path fill="none" stroke="#a33b64" d="M20 6Q17 15 21 20V34M7 11Q15 11 13 19L8 22M4 23Q12 21 12 28M30 8Q30 15 24 15M36 17Q28 15 28 23M33 30Q31 24 25 27"/></svg><label>Brains</label> <b id="brains"></b></span><span title="Welle"><svg role="img" aria-label="Welle" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fc7860" d="M3 32L18 17H10V7H35V32H25V24L11 38Z"/></svg><label>Welle</label> <b id="wave"></b></span></header>
+<main><section><canvas id="map"></canvas><div id="msg"></div></section>
+<aside><small id="district"></small><h2 id="title"></h2><p id="story"></p>
+<div class="row" id="tabs"><button>Türme</button><button>Gebäude</button><button>Truppen</button></div><div id="cards"></div><p id="info"></p>
+<small id="crew"></small><button id="go"></button><p><small id="hint"></small></p>
+<div class="row"><button id="pause">Ⅱ Pause</button><button id="speed">1×</button></div></aside></main>
+<footer><button id="left">↶ Q</button><small>Kamera drehen · Ziehen</small><button id="right">E ↷</button><button id="briefOpen">Gegner</button><button id="sell">Verkaufen</button><button id="reset">Neustart</button></footer>
+<dialog id="upgrade" aria-labelledby="towerTitle">
+<h2 id="towerTitle"></h2><p id="upgradeStats"></p><b id="wallet"></b>
+<small id="refundHint"></small>
+<div class="row"><button id="back" autofocus>Zurück</button><button id="improve" class="primary"></button></div>
+</dialog>
+<dialog id="end"><img id="outcome" alt=""><h2 id="result"></h2><p id="score"></p><p id="refundResult"></p><button id="after">Zur Stadt</button> <button id="next" class="primary">Nächste Mission starten</button></dialog>
+<dialog id="city"><div id="sky"><h1>Letzte Ruhe</h1><div id="houses"></div></div>
+<div id="panel"><div class="row"><button id="research">Skilltree</button><button id="levels">Kampagne</button><button id="wipe">Spielstand zurücksetzen</button><b id="bank"></b><button class="primary" id="resume"></button></div><p id="intro"></p><div id="nodes"></div><small id="warning"></small></div></dialog>
+<dialog id="brief"><small>FEINDKONTAKT</small><h2 id="briefTitle"></h2><p id="plan"></p><div id="foes"></div><button class="primary" id="briefClose">Zur Verteidigung</button></dialog>
+<script src="kampagne.js"></script><script src="spiel.js"></script></html>

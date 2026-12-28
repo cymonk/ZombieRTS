@@ -1,4 +1,5 @@
 'use strict';
+const prison=13, catcher=14;
 const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),
 types=[['Nagelschleuder',40,'#ffc266','Schnelle Einzeltreffer',2.45,.43,10],['Giftwerfer',55,'#a5f568','Bremst ganze Gruppen',2.2,1.3,9],['Tesla-Spule',75,'#70dcff','Blitz trifft bis zu 3 Ziele',2.75,1,18],
 
@@ -11,7 +12,9 @@ types=[['Nagelschleuder',40,'#ffc266','Schnelle Einzeltreffer',2.45,.43,10],['Gi
 ['Kettenblitz',110,'#78dcff','Springt auf sechs Ziele',3,1,29],
 ['Hetzer',0,'#ffb95e','Schneller Nahkämpfer',.75,.38,10],
 ['Gruftkoloss',0,'#70d6ff','Blockiert vier · trifft drei',.95,1.3,25],
-['Knochenschütze',0,'#ff98da','Fernkampf aus zweiter Reihe',3,.85,22]],
+['Knochenschütze',0,'#ff98da','Fernkampf aus zweiter Reihe',3,.85,22],
+['Gefängnis',75,'#ff98da','Sammelt Brains aus Gefangenen'],
+['Fangturm',85,'#65e6df','Benötigt freie Zellen',2.6]],
 troops={
 6:{cost:8,hp:145,speed:1.55,block:2},
 10:{cost:5,hp:68,speed:3.1,block:1},
@@ -35,7 +38,7 @@ missions=[
 
 ],labs=['Schrottplatz','Giftlabor','Tesla-Labor'],
 saveKey='letzteRuhe.2';
-function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===0?7:6).fill(0)),recycling:[0,0,0],won:[],mission:0}}
+function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===0?7:6).fill(0)),custody:Array(6).fill(0),recycling:[0,0,0],won:[],mission:0}}
 let data=freshSave(),mission=0,tab=0,branch=0,bones,workers,earned,total,production,storageError=false;
 $('wipe').onclick=()=>{
  if(!confirm('Gesamten Spielstand zurücksetzen? Alle Brains, Forschungen, Missionssiege und das laufende Gefecht gehen unwiderruflich verloren.'))return;
@@ -49,6 +52,7 @@ try{data=JSON.parse(localStorage.getItem(saveKey))||data}catch{storageError=true
 // Die bisherigen sechs Freischaltungen eines Gebäudes behalten ihre volle Wirkung.
 if(!data.research)data.research=labs.map((_,i)=>Array.from({length:6},(_,j)=>j<(data.rank?.[i]||0)?(j===1?1:3):0));
 data.research[0][6]??=0;
+data.custody??=Array(6).fill(0);
 data.recycling??=[0,0,0];
 delete data.rank;
 delete data.progress;
@@ -66,7 +70,7 @@ const skills=[
   ['Fließband','Schrott je 5 s',['9','10','12']],
   ['Schnellbau','Bauzeit vor Ort',['4 s','3,25 s','2,5 s']],
   ['Sperrfeuer','Nachladezeit beider Türme',['−8 %','−16 %','−25 %']],
-  ['Serienbau','Aufschlag pro gesetztem Turm',['8 Schrott','6 Schrott','4 Schrott']]],
+  ['Serienbau','Aufschlag je Turm desselben Typs',['8 Schrott','6 Schrott','4 Schrott']]],
  [['Zäher Schleim','Giftbremse',['2 s','2,5 s','3 s']],
   ['Seuchenmörser','Mörser',['freischalten','+0,2 Explosionsradius','+0,4 Explosionsradius']],
   ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
@@ -87,6 +91,7 @@ function lockedBy(i,j){
 }
 function output(i){return i===3?[8,9,10,12][rank(0,3)]:3+rank(1,3)}
 function reach(i){
+ if(i===catcher)return custody(4);
  let bonus=i===7?Math.max(0,rank(0,1)-1)*.3:(i===2||i===9)?rank(2,4)*.2:0;
  return +((types[i]?.[4]||0)+bonus).toFixed(2)
 }
@@ -97,11 +102,12 @@ function energyCapacity(){
 function freeEnergy(){
  return energyCapacity()-guns.reduce((used,g)=>used+power(g.i),0)
 }
-let spent=0,placed=0,selectedTower=null;
+const placedByType=types.map(()=>0);
+let spent=0,selectedTower=null;
 const upgradePrices=[25,55,100];
 function tower(i){return i>=0&&i<=2||i>=7&&i<=9}
 function surcharge(){return 10-2*rank(0,6)}
-function price(i){return types[i][1]+(tower(i)?surcharge()*placed:0)}
+function price(i){return types[i][1]+(tower(i)||i===catcher?surcharge()*placedByType[i]:0)}
 function costLabel(i){
  return troops[i]?troops[i].cost+' Knochen':price(i)+(power(i)?' + '+power(i)+' ⚡':'')
 }
@@ -162,11 +168,73 @@ function buyRefund(j){
  if(!cost||data.brains<cost||(j>0&&!data.recycling[0]))return;
  data.brains-=cost;data.recycling[j]++;save();city(3)
 }
+// Fangturm und Gefängnis teilen sich zwei Forschungszweige.
+const custodySkills=[
+ ['Seilwinde','Ladezeit',[30,25,20,15],' s'],
+ ['Zellenblock','Plätze',[3,5,7,10],''],
+ ['Fangtrupp','Fänge pro Welle',[1,2,3,4],''],
+ ['Hirnernte','Zeit je Brain und Person',[15,12,10,8],' s'],
+ ['Weitwurf','Reichweite',[2.6,3,3.4,3.8],' Felder'],
+ ['Langzeitstudie','Brains je Person',[4,5,6,8],'']
+];
+function custody(j){return custodySkills[j][2][data.custody[j]]}
+function custodyCost(j){return prices[[0,0,2,2,4,4][j]][data.custody[j]]}
+function custodyLocked(j){return j>=2&&!data.custody[j-2]}
+function buyCustody(j){
+ const cost=custodyCost(j);
+ if(!cost||custodyLocked(j)||data.brains<cost)return;
+ data.brains-=cost;data.custody[j]++;save();
+ const scroll=$('nodes').scrollTop;
+ city(4);$('nodes').scrollTop=scroll
+}
+function custodyTree(){
+ $('intro').textContent='Fangturm & Gefängnis · Jeder Fang braucht eine freie Zelle. Nach der letzten Auszahlung wird sie wieder frei.';
+ $('warning').textContent=storageError?'Speichern nicht verfügbar.':'Bürgermeister und Bulldozer sind immun. Beim Verkauf des Gefängnisses gehen die Gefangenen verloren.';
+ $('nodes').innerHTML=[0,1].map(side=>{
+ const art=side
+ ? '<path fill="#363951" d="M22 18h76v37H22z"/><path d="M16 17h88M15 55h90M26 10h68M35 21v30m12-30v30m13-30v30m13-30v30m12-30v30"/><circle fill="#ffb57d" cx="54" cy="33" r="5"/><path d="M50 46q4-12 8 0"/>'
+ : '<path fill="#294959" d="M33 53l6-31h23l6 31z"/><path d="M26 54h50M30 22h39M40 31l20 16m0-16L40 47M48 20L79 8"/><path d="M77 8q28-3 27 26Q79 43 77 8zm5 12 16-6M86 29l16-6M87 10l10 24"/>';
+ return '<section style="--c:'+types[side?prison:catcher][2]+'"><h3><svg viewBox="0 0 120 62" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">'+art+'</svg>'+types[side?prison:catcher][0]+'</h3>'+
+ [side,side+2,side+4].map(j=>{
+  const [name,desc,values,unit]=custodySkills[j],r=data.custody[j],cost=custodyCost(j);
+  const state=!cost?'owned':custodyLocked(j)?'locked':data.brains>=cost?'ready':'short';
+  const label=!cost?'✓ Ausgebaut':state==='locked'?'🔒 '+custodySkills[j-2][0]+' Stufe 1':brainIcon()+' '+cost+(state==='short'?' · '+(cost-data.brains)+' fehlen':'');
+  return '<button class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buyCustody('+j+')">'+name+' · '+r+'/3<small>'+desc+' · '+custody(j).toLocaleString('de')+(cost?' → '+values[r+1].toLocaleString('de'):'')+unit+'</small><b>'+label+'</b></button>'
+ }).join('')+'</section>'
+ }).join('')
+}
+function jailWithSpace(){
+ return guns.find(g=>g.i===prison&&!g.work&&g.inmates.length<custody(1))
+}
+function runPrison(g,dt){
+ let payout=0;
+ for(const person of g.inmates){
+  if(person.travel>0){person.travel=Math.max(0,person.travel-dt);continue}
+  person.time+=dt;
+  if(person.time+1e-9>=custody(3)){person.time=0;person.produced++;payout++}
+ }
+ if(!payout)return;
+ g.inmates=g.inmates.filter(p=>p.produced<custody(5));
+ earned+=payout;data.brains+=payout;save()
+}
+function runCatcher(g,dt){
+ if(g.round!==wave){g.round=wave;g.caught=0}
+ g.charge=Math.min(custody(0),g.charge+dt);
+ if(g.charge<custody(0)-1e-9||g.caught>=custody(2))return;
+ const jail=jailWithSpace();
+ if(!jail)return;
+ const target=mobs.find(m=>m.life>0&&!m.boss&&!m.truck&&dist(m,g)<=reach(catcher));
+ if(!target)return;
+ mobs.splice(mobs.indexOf(target),1);
+ g.charge=0;g.caught++;
+ jail.inmates.push({x:target.x,y:target.y,travel:1,time:0,produced:0});
+ fx.push({a:g,b:target,color:types[catcher][2],t:.25})
+}
 function city(i=branch){
 branch=i;if(!$('city').open)$('city').showModal();
-$('houses').innerHTML=[...labs,'Gehirnrecycling'].map((name,j)=>{
- const ranks=j===3?data.recycling:data.research[j];
- const color=j===3?'#ff9acf':types[j][2];
+$('houses').innerHTML=[...labs,'Gehirnrecycling','Gefängnis'].map((name,j)=>{
+ const ranks=j===4?data.custody:j===3?data.recycling:data.research[j];
+ const color=j===4?types[catcher][2]:j===3?'#ff9acf':types[j][2];
  return '<button style="--c:'+color+'" class="'+(j===i?'active':'')+'" onclick="city('+j+')"><span>'+name+' <b>'+ranks.reduce((a,b)=>a+b,0)+'/'+(3*ranks.length)+'</b></span></button>'
 }).join('');
 $('bank').innerHTML=brainIcon()+' '+data.brains;
@@ -175,6 +243,8 @@ $('warning').textContent=storageError?'Lokales Speichern nicht verfügbar.':'Die
 $('research').className=i>=0?'active':'';
 $('levels').className=i<0?'active':'';
 let nodes=$('nodes');nodes.scrollTop=0;
+nodes.classList.toggle('custody',i===4);
+if(i===4)return custodyTree();
 if(i===3)return refundView();
 if(i<0){
 $('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Nach dem Friedhof öffnen Klinik und Umspannwerk.';
@@ -219,13 +289,15 @@ $('city').oncancel=e=>{if(done)e.preventDefault()};
 function power(i){return i===9?12:i===2?5:0}
 function buildTime(){return [5,4,3.25,2.5][rank(0,4)]}
 function description(i,d){
+if(i===prison)return custody(1)+' Zellen · je Person +1 Brain alle '+custody(3)+' s, max. '+custody(5);
+if(i===catcher)return custody(2)+' pro Welle · '+custody(0)+' s Ladezeit · benötigt Gefängnis';
 if(troops[i])return troops[i].hp+' LP · '+d;
 if(i===5)return '+'+generatorOutput()+' feste Energiekapazität';
 if(i===3||i===4)return d.replace(/\d+/,output(i));
 if(i===2||i===9)return 'Blitz trifft bis zu '+(i===2?3+rank(2,0):5+rank(2,1))+' Ziele';
 return d}
 function cards(t,id){
-tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0)],[3,4,5],[6,10,11,12]][t];
+tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,prison],[6,10,11,12]][t];
 [...$('tabs').children].forEach((el,j)=>{el.className=j===t?'active':'';el.onclick=()=>cards(j)});
 $('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select('+i+')"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??list[0])}
@@ -233,7 +305,7 @@ function reset(){
 mission=data.mission;path();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=routes.length+' Angriffsweg'+(routes.length>1?'e':'')+' · '+total+' Wellen';
-spent=0;placed=0;selectedTower=null;guns=[];mobs=[];fx=[];money=190+mission*15+(routes.length-1)*35;hp=10;earned=wave=count=spawn=production=0;bones=12;
+spent=0;placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=190+mission*15+(routes.length-1)*35;hp=10;earned=wave=count=spawn=production=0;bones=12;
 workers=[{x:7,y:4},{x:8,y:3}].map(w=>({...w,home:w}));wait=-1;paused=done=false;speed=1;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
@@ -248,11 +320,13 @@ if(pick<0){if(!g)return say('Wähle ein Bauwerk oder eine Wache.');
 if(g.i===5&&!g.work&&freeEnergy()<generatorOutput())return say('Generator wird benötigt. Erst einen Blitzturm verkaufen oder einen weiteren Generator fertigstellen.');
 money+=Math.floor((g.paid??0)*.75);if(g.unit)bones+=Math.floor(troops[g.i].cost*.75*g.life/g.max);
 workers.forEach(w=>{if(w.job===g)w.job=null});guns.splice(guns.indexOf(g),1);return}
+if(g&&!g.work&&pick>=0&&g.i===prison)return say('Zellen: '+g.inmates.length+'/'+custody(1)+' · '+description(prison));
+if(g&&!g.work&&pick>=0&&g.i===catcher)return say(!jailWithSpace()?'Keine freie Zelle':g.caught>=custody(2)?'Fanglimit erreicht':Math.ceil(Math.max(0,custody(0)-g.charge))+' s bis fangbereit');
 if(g&&tower(g.i))return g.work?say('Aufwertung nach Bauabschluss möglich.'):upgradePanel(g);
 if(!valid(x,y,pick))return say(troops[pick]?'Freien Weg ohne zugewiesene Truppe wählen.':pick===3?'Vier freie Felder (2×2) nötig.':'Freies Gelände neben dem Weg wählen.');
 if(missing(pick))return say(missing(pick));
 const paid=price(pick);
-money-=paid;if(tower(pick))placed++;
+money-=paid;if(tower(pick)||pick===catcher)placedByType[pick]++;
 let unit=troops[pick];
 if(unit){
  bones-=unit.cost;
@@ -260,10 +334,12 @@ if(unit){
  guns.push({x,y,i:pick,unit:true,life:unit.hp,max:unit.hp,homeD:d,node:d,d,cd:0,hit:0});
 }else{
  let h=pick===3?.5:0,duration=buildTime();
- guns.push({x:x+h,y:y+h,i:pick,paid,tier:0,cd:0,work:duration,duration});
+ const extra=pick===prison?{inmates:[]}:pick===catcher?{charge:custody(0),caught:0}:{};
+ guns.push({...extra,x:x+h,y:y+h,i:pick,paid,tier:0,cd:0,work:duration,duration});
 }
 expiry=0}
 function jobs(dt){
+if(wave)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
 const target=w.job||w.home,d=dist(w,target);
@@ -336,7 +412,8 @@ let j=Math.floor(m.d),[x,y]=route[m.track[j]],[a,b]=route[m.track[j+1]];m.x=x+(a
 guns=guns.filter(g=>!g.unit||g.life>0);
 mobs=mobs.filter(m=>!m.gone).sort((a,b)=>a.track.length-a.d-b.track.length+b.d);
 for(let g of guns){
-if(g.work||g.i>=3&&g.i<=5)continue;
+if(g.i===catcher&&!g.work&&wave){runCatcher(g,dt);continue}
+if(g.work||(!g.unit&&!tower(g.i)))continue;
 if((g.cd-=dt*(mobs.some(m=>m.jammer&&m.life>0&&dist(m,g)<=2)?.55:1))>0)continue;
 let [, ,color,,range,delay,dmg]=types[g.i],targets=mobs.filter(m=>m.life>0&&dist(m,g)<=towerRange(g));
 if(g.unit)targets.sort((a,b)=>dist(a,g)-dist(b,g));
@@ -361,7 +438,7 @@ el.classList.toggle('poor',!!msg);
 let tag=el.querySelector('span');if(tag.textContent!==costLabel(i))tag.textContent=costLabel(i);
 let sub=el.querySelector('small'),label=msg||description(i,types[i][3]);
 if(sub.textContent!==label)sub.textContent=label}
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter':'Ⅱ Pause',speed:speed+'×',go:!wave?'Erste Welle starten':wait>0?'Jetzt rufen  +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige die grüne Gruft!',info:lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):pick===5?'Energie frei / gesamt · Kapazität ab Fertigstellung':!types[pick][4]?'Produktion ab Welle 1 · Kosten in Schrott':'Reichweite '+reach(pick).toLocaleString('de')+' · Aufschlag +'+placed*surcharge()+' Schrott · Turm anklicken zum Aufwerten',msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?'Vom roten Tor zur grünen Gruft':wave===total?'Letzte Welle · Der Bürgermeister kommt!':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige die grüne Gruft!',info:lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):pick===catcher?description(catcher)+' · Aufschlag +'+placedByType[pick]*surcharge()+' Schrott':pick===prison?description(prison):pick===5?'Energie frei / gesamt · Kapazität ab Fertigstellung':!types[pick][4]?'Produktion ab Welle 1 · Kosten in Schrott':'Reichweite '+reach(pick).toLocaleString('de')+' · Aufschlag +'+placedByType[pick]*surcharge()+' Schrott · Turm anklicken zum Aufwerten',msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?'Vom roten Tor zur grünen Gruft':wave===total?'Letzte Welle · Der Bürgermeister kommt!':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);if(el.textContent!==String(val))el.textContent=val}
 $('go').disabled=!!(count||mobs.length||done)}
 function proj(x,y,z=0){return [W/2+S*(x*A-y*B),H*.51+S*((x*B+y*A)*.62-z*.785)]}
@@ -433,6 +510,29 @@ if(!z&&!o.portrait){let h=o.boss?-67:-56;c.fillStyle=ink;c.fillRect(-15,h,30,5);
 r(-4,-38,8,38,'#73484e');for(let j=0;j<3;j++){c.translate(0,-18);let w=26-j*4;p(['#133c43','#17605c','#28857a'][j],-w,-10,2,-54,w,-10,6,-16,0,-9);p('#123044',2,-50,w,-10,5,-16)}
 }else if(o.grave){c.rotate(x*.025);r(-12,-28,24,28,stone);e(0,-28,12,9,stone);r(-2,-30,4,22,ink);r(-7,-24,14,4,ink);r(-16,-6,32,7,'#4e5268')}
 else if(o.work){r(-20,-14,40,13,'#9b6147');for(let a of [-15,0,15])r(a,-25,5,27,gold);c.fillStyle=lime;c.fillRect(-20,-32,40*(1-o.work/o.duration),4)}
+else if(i===prison||i===catcher){
+ const jail=i===prison,col=types[i][2];
+ r(-24,-9,48,9,stone);
+ if(jail){
+  r(-22,-45,44,36,'#35314d');r(-18,-40,36,26,ink);
+  for(let n=0;n<Math.min(3,o.inmates.length);n++){
+   let x=(n-1)*11;r(x-4,-26,8,11,'#eb703f');e(x,-31,5,6,skin)
+  }
+  for(let x=-18;x<=18;x+=9)r(x-1,-40,3,28,stone,0);
+  r(-25,-51,50,8,stone);r(-12,-55,24,5,col);
+ }else{
+  p('#294959',-18,-9,-12,-44,12,-44,18,-9);
+  p(stone,-15,-12,10,-43,14,-40,-10,-10);
+  r(-20,-48,40,9,stone);e(0,-52,10,10,col);
+  c.save();c.translate(3,-54);c.rotate(-.5);r(0,-3,25,6,gold);
+  e(25,0,10,16,col);e(25,0,6,12,ink);
+  for(let y of [-6,0,6])r(19,y,12,1,col,0);r(24,-12,2,24,col,0);c.restore()
+ }
+ const progress=jail?Math.max(0,...o.inmates.map(p=>p.time))/custody(3):o.charge/custody(0);
+ r(-21,-7,42,5,ink,0);r(-20,-6,40*Math.min(1,progress),3,col,0);
+ c.fillStyle=ink;c.fillRect(-15,-84,30,15);c.fillStyle=col;c.textAlign='center';c.font='bold 12px system-ui';
+ c.fillText(jail?o.inmates.length+'/'+custody(1):o.caught+'/'+custody(2),0,-72)
+}
 else if(o.home||i===3||i===4){
 if(i===3)c.scale(1.35,1.35);
 let col=i===3?gold:o.home?lime:'#ffdfbc';
@@ -496,16 +596,28 @@ let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),{x:8,y:4,ho
 for(let j=-8;j<=8;j+=2)for(let y of [-7,7])objects.push({x:j,y,tree:(j+y)%4===0,grave:true});
 for(let x of [-9,9])for(let y of [-1,1])objects.push({x,y,grave:true});
 objects.sort((a,b)=>depth(a)-depth(b)).forEach(object);
+for(const jail of guns)if(jail.i===prison)for(const p of jail.inmates)if(p.travel>0){
+ const t=p.travel,[x,y]=proj(jail.x+(p.x-jail.x)*t,jail.y+(p.y-jail.y)*t,.65+Math.sin(Math.PI*t)*1.25);
+ c.save();c.translate(x,y);c.scale(S/50,S/50);
+ c.fillStyle='#ff8055';c.fillRect(-6,-4,12,14);
+ c.fillStyle='#ffdbab';c.beginPath();c.arc(0,-8,6,0,7);c.fill();
+ c.strokeStyle=types[catcher][2];c.lineWidth=2;c.beginPath();c.arc(0,0,16,0,7);
+ for(let d of [-7,0,7]){c.moveTo(d,-14);c.lineTo(d,14);c.moveTo(-14,d);c.lineTo(14,d)}
+ c.stroke();c.restore()
+}
 for(let f of fx){c.beginPath();c.moveTo(...proj(f.a.x,f.a.y,1));let [tx,ty]=proj(f.b.x,f.b.y,.55);c.lineTo(tx,ty);c.shadowBlur=10;c.shadowColor=f.color;c.lineWidth=3;c.strokeStyle=f.color;c.stroke();c.shadowBlur=0;dot(f.b.x,f.b.y,.55,.09,f.color)}
 for(let g of guns)if(tower(g.i)&&!g.work){towerStars(g);if(canUpgrade(g))upgradeArrow(g)}
 for(let [x,y,z,t,color] of [[-8,-4,1.5,'▼ TOR','#ff9682'],[8,4,2,'GRUFT','#cdff89']]){
 let [u,v]=proj(x,y,z);
-if(x===-8&&wait>0){
- t='Welle '+(wave+1)+' in '+Math.ceil(wait)+' s';
- u=Math.max(66,Math.min(W-66,u));v=Math.max(24,v);
- color=wait<=4?'#ff957d':'#d5ff91';
- c.fillStyle='#0c1526ef';c.fillRect(u-61,v-18,122,27);
- c.fillStyle=color;c.fillRect(u-60,v+6,120*wait/14,3)
+if(x===-8){
+ const upcoming=wait>0;
+ t='▼ TOR · Welle '+(upcoming?wave+1:Math.max(1,wave))+'/'+total;
+ if(upcoming)t+=' in '+Math.ceil(wait)+' s';
+ const half=upcoming?92:68;
+ u=Math.max(half+4,Math.min(W-half-4,u));v=Math.max(22,Math.min(H-12,v));
+ if(upcoming)color=wait<=4?'#ff957d':'#d5ff91';
+ c.fillStyle='#0c1526ef';c.fillRect(u-half,v-18,half*2,27);
+ if(upcoming){c.fillStyle=color;c.fillRect(u-half,v+6,half*2*wait/14,3)}
 }
 if(x===8){
  c.fillStyle='#07101c';c.fillRect(u-32,v+3,64,9);
@@ -522,9 +634,11 @@ $('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=(
 $('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(confirm('Mission neu beginnen?')){reset();brief()}};
 $('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
 $('end').oncancel=e=>e.preventDefault();
-window.onkeydown=e=>{if(done||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey)return;if(e.code==='Space'||e.key===' '){
+window.onkeydown=e=>{if(done||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
+const space=e.code==='Space'||e.key===' ';
+if(space||e.key.toLowerCase()==='p'){
  e.preventDefault();
- if(!e.repeat)$('pause').click();
+ if(!e.repeat)$(space?'go':'pause').click();
  return
 }
 let t=e.key.toLowerCase();if(t==='q'||t==='e')$(t==='q'?'left':'right').click();if(['1','2','3'].includes(t))cards(0,+t-1)};

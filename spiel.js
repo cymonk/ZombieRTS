@@ -478,7 +478,7 @@ function bossPhase(m){
  return ''
 }
 function step(dt){
-if(paused||done||$('upgrade').open||$('brief').open||$('city').open)return;jobs(dt);
+if(paused||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open)return;jobs(dt);
 clock+=dt;
 if(wait>=0&&(wait-=dt)<=0)start();
 if(count&&(spawn-=dt)<=0){
@@ -752,6 +752,30 @@ function enemyIcon(kind){
  }
  return portraits.get(key)
 }
+const enemyHits=[];
+function enemyAt(e){
+ if(wait<=0)return;
+ const rect=cv.getBoundingClientRect();
+ const x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
+ return enemyHits.find(b=>Math.abs(x-b.cx)<=b.width/2&&Math.abs(y-b.cy)<=b.height/2)
+}
+function showEnemyInfo(hit){
+ if(wait<=0||wave!==hit.wave||done)return;
+ const {kind,gate}=hit;
+ const enemy=wavePlan[wave].find(m=>m.kind===kind&&m.track===routes[gate]);
+ if(!enemy)return;
+ const [name,ability]=enemyBook[kind];
+ $('enemyWave').textContent='Tor '+(gate+1)+' · Welle '+(wave+1)+' · Pausiert';
+ $('enemyName').textContent=name;
+ $('enemyLife').textContent=enemy.max+' LP';
+ $('enemyDamage').textContent=enemy.attack;
+ $('enemyAbility').textContent=kind==='basic'?'Keine. '+ability:ability;
+ const ctx=$('enemyPortrait').getContext('2d');
+ ctx.clearRect(0,0,160,160);
+ ctx.drawImage(enemyIcon(kind),0,0);
+ $('enemyInfo').showModal()
+}
+$('enemyInfoClose').onclick=()=>$('enemyInfo').close();
 function gatePreview(group){
  return routes.map(track=>{
   const arrivals=group.filter(m=>m.track[0]===track[0]);
@@ -804,6 +828,7 @@ function drawCountdown(preview){
    const row=Math.floor(k/cols),items=Math.min(cols,entries.length-row*cols);
    const cx=mid+(k%cols-(items-1)/2)*cw,cy=offset+(row+.5)*cell;
    const size=Math.min(cell,cw-12);
+   enemyHits.push({cx,cy,width:cw,height:cell,gate:i,kind,wave});
    c.fillStyle='#20384f';c.fillRect(cx-cw/2+1,cy-cell/2+1,cw-2,cell-2);
    c.drawImage(enemyIcon(kind),cx-cw/2+1,cy-size/2,size,size);
    c.font='bold 12px system-ui';c.fillStyle='#fff5df';
@@ -821,6 +846,7 @@ let depth=o=>o.x*B+o.y*A;
 poly([[-8.5,-6.5,-.35],[8.5,-6.5,-.35],[8.5,6.5,-.35],[-8.5,6.5,-.35]],'#0c1222','#090c1a',6);
 for(let [x,y] of tiles){let path=walls.has(key(x,y));poly(square(x,y,0,.5),path?'#ad8466':missions[mission][5],path?'#735852' :'#162d3e77');if((x+y)%2)poly(square(x,y,0,.49),'#07173022',null);for(let n=0;n<4;n++){let a=x+.38*Math.sin(x*37+y+n*14),b=y+.38*Math.cos(x+y*61+n*21);poly([[a-.06,b],[a,b-(path?.05:.01),path?0:.1],[a+.08,b+.03]],path?'#60484288':'#97db9277',null)}}
 for(let track of routes)for(let i=0;i<track.length-1;i+=2){let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],'#ffd4a2',null)}
+enemyHits.length=0;
 const preview=wait>0?gatePreview(wavePlan[wave]):null;
 routes.forEach((track,i)=>{
  const [x,y]=route[track[0]],red=preview?.[i].boss;
@@ -880,16 +906,25 @@ for(const name of ['gesturestart','gesturechange','touchmove']){
 }
 cv.onpointerdown=e=>{
  if(e.pointerType==='touch'&&!e.isPrimary){drag=null;return}
- drag={x:e.clientX,y:e.clientY,a:angle};cv.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,a:angle,enemy:enemyAt(e)};cv.setPointerCapture(e.pointerId)
 };
-cv.onpointermove=e=>{hover=grid(e);if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;angle=aim=drag.a+(e.clientX-drag.x)*.009}};
-cv.onpointerup=e=>{if(drag&&!drag.moved)build(...grid(e));drag=null};
+cv.onpointermove=e=>{
+ const hit=enemyAt(e);
+ hover=hit?null:grid(e);cv.style.cursor=hit?'pointer':'';
+ if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;angle=aim=drag.a+(e.clientX-drag.x)*.009}
+};
+cv.onpointerup=e=>{
+ const press=drag;drag=null;
+ if(!press||press.moved)return;
+ if(press.enemy){showEnemyInfo(press.enemy);return}
+ if(!enemyAt(e))build(...grid(e))
+};
 cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=null;
 $('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=()=>speed=speed%3+1;
 $('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(!data.won.includes(mission)&&confirm('Mission neu beginnen?')){reset();brief()}};
 $('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
 $('end').oncancel=e=>e.preventDefault();
-window.onkeydown=e=>{if(done||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
+window.onkeydown=e=>{if(done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
 const space=e.code==='Space'||e.key===' ';
 if(space||e.key.toLowerCase()==='p'){
  e.preventDefault();

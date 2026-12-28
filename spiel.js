@@ -330,7 +330,10 @@ mission=next<0?missions.length-1:next;data.mission=mission;path();roster=lineup(
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
 placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=190;hp=10;earned=wave=count=spawn=production=0;bones=12;
-workers=[{x:7,y:4},{x:8,y:3}].map(w=>({...w,home:w}));wait=-1;paused=false;done=next<0;$('reset').disabled=done;speed=1;expiry=0;cards(0);$('end').close();ui()}
+workers=[0,1].map(i=>({x:8,y:4,phase:i*8,clip:2,heading:0}));
+assignHomes();
+for(const w of workers)Object.assign(w,w.home);
+wait=-1;paused=false;done=next<0;$('reset').disabled=done;speed=1;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
 function valid(x,y,i){
@@ -343,7 +346,7 @@ let g=guns.find(t=>covers(t,x,y));
 if(pick<0){if(!g)return say('Wähle ein Bauwerk oder eine Wache.');
 if(g.i===5&&!g.work&&freeEnergy()<generatorOutput())return say('Generator wird benötigt. Erst einen Blitzturm verkaufen oder einen weiteren Generator fertigstellen.');
 money+=Math.floor((g.paid??0)*.75);if(g.unit)bones+=Math.floor(troops[g.i].cost*.75*g.life/g.max);
-workers.forEach(w=>{if(w.job===g)w.job=null});guns.splice(guns.indexOf(g),1);return}
+workers.forEach(w=>{if(w.job===g)w.job=null});guns.splice(guns.indexOf(g),1);assignHomes();return}
 if(g&&!g.work&&pick>=0&&g.i===prison)return say('Zellen: '+g.inmates.length+'/'+custody(1)+' · '+description(prison));
 
 if(g&&tower(g.i))return g.work?say('Aufwertung nach Bauabschluss möglich.'):upgradePanel(g);
@@ -360,21 +363,35 @@ if(unit){
  let h=pick===3?.5:0,duration=buildTime();
  const extra=pick===prison?{inmates:[]}:pick===catcher?{charge:custody(0),caught:0}:{};
  guns.push({...extra,x:x+h,y:y+h,i:pick,paid,tier:0,xp:0,cd:0,work:duration,duration});
+ assignHomes();
 }
 expiry=0}
+function assignHomes(){
+ const free=tiles.filter(([x,y])=>!walls.has(key(x,y))&&!guns.some(g=>!g.unit&&covers(g,x,y)));
+ const score=([x,y])=>(8-x)**2+(4-y)**2+(y<4 ? .25 : 0);
+ free.sort((a,b)=>score(a)-score(b));
+ workers.forEach((w,i)=>{
+  const [x,y]=free[i]||[8-i,6.6];
+  w.home={x,y}
+ })
+}
 function jobs(dt){
 if(wave)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
 const target=w.job||w.home,d=dist(w,target);
-w.walking=d>(w.job?.45:0);
-if(w.walking){
- w.heading=Math.atan2(target.x-w.x,target.y-w.y);
- w.phase=((w.phase||0)+dt*22)%16;
- if(d<=dt*5){w.x=target.x;w.y=target.y;w.walking=false}
- else{w.x+=(target.x-w.x)*dt*5/d;w.y+=(target.y-w.y)*dt*5/d}
-}else if(w.job&&(w.job.work-=dt)<=0){w.job.work=0;w.job=null}
-else if(!w.job)w.heading=0
+const gap=w.job?(w.job.i===3?1.12:.64):0;
+const clip=d>gap+.001?0:w.job?1:2;
+if(w.clip!==clip){w.clip=clip;w.phase=0}
+w.phase=(w.phase+dt*[22,19.2,16][clip])%16;
+if(w.job||clip===0)w.heading=Math.atan2(target.x-w.x,target.y-w.y);
+if(clip===0){
+ const travel=Math.min(dt*5,d-gap);
+ w.x+=(target.x-w.x)*travel/d;w.y+=(target.y-w.y)*travel/d
+}else if(w.job){
+ if(d<.1){w.x-=gap;w.heading=Math.PI/2}
+ if((w.job.work-=dt)<=0){w.job.work=0;w.job=null}
+}else w.heading=0
 }
 if(wave&&(production+=dt)>=5){production-=5;for(let g of guns)if(!g.work){
 if(g.i===3)money+=output(3);if(g.i===4)bones+=output(4)}}}
@@ -547,7 +564,7 @@ for(let i of [A>0?2:0,B>0?1:3]){let j=(i+1)%4,v=[a[i],a[j],b[j],b[i]];poly(v,col
 poly(b,color)}
 function dot(x,y,z,r,color){let [u,v]=proj(x,y,z);c.beginPath();c.arc(u,v,S*r,0,7);c.fillStyle=color;c.fill()}
 
-// Aus bauarbeiter_animated.glb, Walk_Loop. Zeilen = Blickwinkel, Spalten = Laufphase.
+// Je 16 Bilder für Walk_Loop, Working und Idle. Jede Zeile ist eine Blickrichtung.
 const workerSheet=new Image();
 workerSheet.src='arbeiter.png';
 const mapContext=c;
@@ -562,10 +579,10 @@ function e(a,b,w,h,col,l=2){c.beginPath();c.ellipse(a,b,w,h,0,0,7);paint(col,l)}
 function glow(a,b,col){c.shadowBlur=14;c.shadowColor=col;e(a,b,4,4,col,0);c.shadowBlur=0}
 function skull(a,b,col){e(a,b,10,9,col);r(a-5,b+4,10,7,col);e(a-4,b,3,3,ink,0);e(a+4,b,3,3,ink,0)}
 e(0,0,o.tree||o.home?29:19,8,'#07132388',0);
-if(o.worker&&workerSheet.naturalWidth===1792){
+if(o.worker&&workerSheet.naturalWidth===3840){
  let row=(Math.round(((o.heading??0)-angle)*8/Math.PI)%16+16)%16;
- let frame=o.walking?Math.floor(o.phase):0;
- c.drawImage(workerSheet,frame*112,row*112,112,112,-52,-79,104,104);
+ let frame=o.clip*16+Math.floor(o.phase);
+ c.drawImage(workerSheet,frame*80,row*80,80,80,-46,-70,92,92);
  c.restore();return
 }
 if(o.worker||o.life!==undefined||o.unit){
@@ -724,35 +741,56 @@ function upgradeArrow(g){
  c.lineWidth=3/r;c.lineJoin='round';c.strokeStyle='#082518';c.stroke();
  c.fillStyle='#78ff46';c.fill();c.restore()
 }
+const portraits=new Map();
+function enemyIcon(kind){
+ const key=kind==='boss'&&mission===11?'mayorTruck':kind;
+ if(!portraits.has(key)){
+  const icon=document.createElement('canvas');
+  icon.width=icon.height=160;
+  object({...enemyStats(kind,1),portrait:icon.getContext('2d')});
+  portraits.set(key,icon)
+ }
+ return portraits.get(key)
+}
 function gatePreview(group){
  return routes.map(track=>{
   const arrivals=group.filter(m=>m.track[0]===track[0]);
-  return {count:arrivals.length,boss:arrivals.find(m=>m.boss)}
+  const types=new Map();
+  for(const {kind} of arrivals)types.set(kind,(types.get(kind)||0)+1);
+  return {count:arrivals.length,boss:arrivals.find(m=>m.boss),entries:[...types]}
  })
 }
 function drawCountdown(preview){
- const width=Math.min(W-8,148),placed=[];
+ const n=routes.length;
+ const columns=n===1?Math.min(W-8,278):Math.min(246,(W-4)/n-4);
+ const cols=Math.max(2,Math.floor(columns/39));
+ const rows=Math.max(...preview.map(p=>Math.ceil(p.entries.length/cols)));
+ const cell=Math.min(28,Math.max(14,Math.floor((H-62)/rows)));
+ const width=columns;
  const labels=routes.map((track,i)=>{
-  const [x,y]=proj(...route[track[0]]),{boss,count}=preview[i];
-  const h=boss?57:39;
+  const [x,y]=proj(...route[track[0]]),{boss,count,entries}=preview[i];
+  const h=(boss?57:39)+cell*Math.ceil(entries.length/cols);
   const left=Math.max(4,Math.min(W-width-4,x-width/2));
   const top=Math.max(4,Math.min(H-h-4,y-S*.5-h));
-  return {x,y,left,top,h,boss,count,i}
- }).sort((a,b)=>a.y-b.y);
- // Bei gedrehter Karte können mehrere Tore am gleichen Bildrand liegen.
+  return {x,y,left,top,h,boss,count,i,entries}
+ }).sort((a,b)=>a.x-b.x);
+ // Bei eng benachbarten Toren die Karten in Blickrichtung nebeneinander schieben.
+ const stack=labels.reduce((sum,p)=>sum+p.h+4,4)<=H;
+ if(stack)labels.sort((a,b)=>a.y-b.y);
  for(const [index,box] of labels.entries()){
-  const reserve=labels.slice(index+1).reduce((sum,p)=>sum+p.h+4,0);
-  const bottom=H-4-reserve;
-  const adjacent=placed.filter(p=>Math.abs(p.left-box.left)<width+4);
-  const candidates=[box.top,4,bottom-box.h,...adjacent.flatMap(p=>[p.top+p.h+4,p.top-box.h-4])];
-  box.top=candidates.filter(y=>y>=4&&y+box.h<=bottom&&adjacent.every(p=>y>=p.top+p.h+4||y+box.h+4<=p.top))
-   .sort((a,b)=>Math.abs(a-box.top)-Math.abs(b-box.top))[0]??box.top;
-  placed.push(box);
+  if(stack){
+   const reserve=labels.slice(index+1).reduce((sum,p)=>sum+p.h+4,0);
+   box.top=Math.min(box.top,H-4-reserve-box.h);
+   for(const prev of labels.slice(0,index))if(Math.abs(prev.left-box.left)<width+4)box.top=Math.max(box.top,prev.top+prev.h+4)
+  }else{
+   const min=index?labels[index-1].left+width+4:4;
+   box.left=Math.max(min,Math.min(box.left,W-(n-index)*(width+4)))
+  }
   c.beginPath();c.moveTo(box.x,box.y);c.lineTo(box.left+width/2,box.top+box.h/2);
   c.strokeStyle=box.boss?'#ff3049':'#ffce79';c.lineWidth=2;c.stroke()
  }
  c.textAlign='center';
- for(const {left,top,h,boss,count,i} of labels){
+ for(const {left,top,h,boss,count,i,entries} of labels){
   const mid=left+width/2;
   c.fillStyle=boss?'#890e21':'#0c1829f5';c.fillRect(left,top,width,h);
   c.strokeStyle=boss?'#ff4054':'#897655';c.lineWidth=boss?2:1;c.strokeRect(left,top,width,h);
@@ -761,6 +799,16 @@ function drawCountdown(preview){
   c.fillStyle=boss?'#ffe4b2':'#c6f4a3';
   c.fillText('Welle '+(wave+1)+'/'+total+' in '+Math.ceil(wait)+' s',mid,top+30,width-8);
   if(boss)c.fillText('⚠ Boss · '+enemyBook[boss.kind][0],mid,top+47,width-8);
+  const offset=top+(boss?51:33),cw=(width-4)/cols;
+  entries.forEach(([kind,amount],k)=>{
+   const row=Math.floor(k/cols),items=Math.min(cols,entries.length-row*cols);
+   const cx=mid+(k%cols-(items-1)/2)*cw,cy=offset+(row+.5)*cell;
+   const size=Math.min(cell,cw-12);
+   c.fillStyle='#20384f';c.fillRect(cx-cw/2+1,cy-cell/2+1,cw-2,cell-2);
+   c.drawImage(enemyIcon(kind),cx-cw/2+1,cy-size/2,size,size);
+   c.font='bold 12px system-ui';c.fillStyle='#fff5df';
+   c.fillText(String(amount),cx+size/2,cy+4,cw-size-2)
+  });
   c.fillStyle=boss?'#ff4054':'#baff80';c.fillRect(left,top+h-3,width*wait/14,3)
  }
 }

@@ -724,6 +724,46 @@ function upgradeArrow(g){
  c.lineWidth=3/r;c.lineJoin='round';c.strokeStyle='#082518';c.stroke();
  c.fillStyle='#78ff46';c.fill();c.restore()
 }
+function gatePreview(group){
+ return routes.map(track=>{
+  const arrivals=group.filter(m=>m.track[0]===track[0]);
+  return {count:arrivals.length,boss:arrivals.find(m=>m.boss)}
+ })
+}
+function drawCountdown(preview){
+ const width=Math.min(W-8,148),placed=[];
+ const labels=routes.map((track,i)=>{
+  const [x,y]=proj(...route[track[0]]),{boss,count}=preview[i];
+  const h=boss?57:39;
+  const left=Math.max(4,Math.min(W-width-4,x-width/2));
+  const top=Math.max(4,Math.min(H-h-4,y-S*.5-h));
+  return {x,y,left,top,h,boss,count,i}
+ }).sort((a,b)=>a.y-b.y);
+ // Bei gedrehter Karte können mehrere Tore am gleichen Bildrand liegen.
+ for(const [index,box] of labels.entries()){
+  const reserve=labels.slice(index+1).reduce((sum,p)=>sum+p.h+4,0);
+  const bottom=H-4-reserve;
+  const adjacent=placed.filter(p=>Math.abs(p.left-box.left)<width+4);
+  const candidates=[box.top,4,bottom-box.h,...adjacent.flatMap(p=>[p.top+p.h+4,p.top-box.h-4])];
+  box.top=candidates.filter(y=>y>=4&&y+box.h<=bottom&&adjacent.every(p=>y>=p.top+p.h+4||y+box.h+4<=p.top))
+   .sort((a,b)=>Math.abs(a-box.top)-Math.abs(b-box.top))[0]??box.top;
+  placed.push(box);
+  c.beginPath();c.moveTo(box.x,box.y);c.lineTo(box.left+width/2,box.top+box.h/2);
+  c.strokeStyle=box.boss?'#ff3049':'#ffce79';c.lineWidth=2;c.stroke()
+ }
+ c.textAlign='center';
+ for(const {left,top,h,boss,count,i} of labels){
+  const mid=left+width/2;
+  c.fillStyle=boss?'#890e21':'#0c1829f5';c.fillRect(left,top,width,h);
+  c.strokeStyle=boss?'#ff4054':'#897655';c.lineWidth=boss?2:1;c.strokeRect(left,top,width,h);
+  c.font='bold 12px system-ui';c.fillStyle='#fff5df';
+  c.fillText('Tor '+(i+1)+' · '+count+' Gegner',mid,top+14,width-8);
+  c.fillStyle=boss?'#ffe4b2':'#c6f4a3';
+  c.fillText('Welle '+(wave+1)+'/'+total+' in '+Math.ceil(wait)+' s',mid,top+30,width-8);
+  if(boss)c.fillText('⚠ Boss · '+enemyBook[boss.kind][0],mid,top+47,width-8);
+  c.fillStyle=boss?'#ff4054':'#baff80';c.fillRect(left,top+h-3,width*wait/14,3)
+ }
+}
 function render(){
 W=cv.clientWidth;H=cv.clientHeight;let d=Math.min(devicePixelRatio,2);
 if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
@@ -733,7 +773,11 @@ let depth=o=>o.x*B+o.y*A;
 poly([[-8.5,-6.5,-.35],[8.5,-6.5,-.35],[8.5,6.5,-.35],[-8.5,6.5,-.35]],'#0c1222','#090c1a',6);
 for(let [x,y] of tiles){let path=walls.has(key(x,y));poly(square(x,y,0,.5),path?'#ad8466':missions[mission][5],path?'#735852' :'#162d3e77');if((x+y)%2)poly(square(x,y,0,.49),'#07173022',null);for(let n=0;n<4;n++){let a=x+.38*Math.sin(x*37+y+n*14),b=y+.38*Math.cos(x+y*61+n*21);poly([[a-.06,b],[a,b-(path?.05:.01),path?0:.1],[a+.08,b+.03]],path?'#60484288':'#97db9277',null)}}
 for(let track of routes)for(let i=0;i<track.length-1;i+=2){let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],'#ffd4a2',null)}
-for(const track of routes){const [x,y]=route[track[0]];poly(square(x,y,.01,.46),'#e25348')}
+const preview=wait>0?gatePreview(wavePlan[wave]):null;
+routes.forEach((track,i)=>{
+ const [x,y]=route[track[0]],red=preview?.[i].boss;
+ poly(square(x,y,.01,red ? .58 : .46),red?'#ff1238':preview?'#f9b555':'#e25348')
+})
 poly(square(8,4,.01,.49),'#aff566');
 if(tab===2)for(let g of guns)if(g.unit){
  let [a,b]=route[g.homeD];poly(square(a,b,.01,.32),'#09211655',types[g.i][2],2)
@@ -757,35 +801,25 @@ for(const jail of guns)if(jail.i===prison)for(const p of jail.inmates)if(p.trave
 }
 for(let f of fx){c.beginPath();c.moveTo(...proj(f.a.x,f.a.y,1));let [tx,ty]=proj(f.b.x,f.b.y,.55);c.lineTo(tx,ty);c.shadowBlur=10;c.shadowColor=f.color;c.lineWidth=3;c.strokeStyle=f.color;c.stroke();c.shadowBlur=0;dot(f.b.x,f.b.y,.55,.09,f.color)}
 for(let g of guns)if(tower(g.i)&&!g.work){if(g.frozen)drawFrost(g);towerStars(g);if(canUpgrade(g))upgradeArrow(g)}
-const nextBoss=wait>0&&wavePlan[wave]?.find(m=>m.boss);
-const mainGate=nextBoss?routes.indexOf(nextBoss.track):0;
-const signs=routes.map((track,j)=>[...route[track[0]],1.5,'▼ TOR'+(routes.length>1?' '+(j+1):''),'#ff9682',j]);
+const signs=preview?[]:routes.map((track,j)=>[...route[track[0]],1.5,'▼ TOR'+(routes.length>1?' '+(j+1):''),'#ff9682',j]);
 for(let [x,y,z,t,color,gate] of [...signs,[8,4,2,'GRUFT','#cdff89']]){
 let [u,v]=proj(x,y,z);
-if(x===-8&&gate!==mainGate){
+if(x===-8&&gate!==0){
  u=Math.max(32,Math.min(W-32,u));v=Math.max(16,Math.min(H-6,v));
 }else if(x===-8){
- const upcoming=wait>0;
- t+=' · Welle '+(upcoming?wave+1:Math.max(1,wave))+'/'+total;
- if(upcoming)t+=' in '+Math.ceil(wait)+' s';
- const half=upcoming?100:75,extra=nextBoss?19:0;
- const hud=$('bossHud');
- const top=hud.hidden?0:hud.offsetHeight+6;
- u=Math.max(half+4,Math.min(W-half-4,u));v=Math.max(22+extra+top,Math.min(H-12,v));
- if(upcoming)color=nextBoss||wait<=4?'#ff957d':'#d5ff91';
- c.fillStyle=nextBoss?'#310f1df5':'#0c1526ef';c.fillRect(u-half,v-18-extra,half*2,27+extra);
- if(nextBoss){
-  c.fillStyle='#ffcf80';c.font='bold 12px system-ui';c.textAlign='center';
-  c.fillText('⚠ Bosswelle · '+enemyBook[nextBoss.kind][0],u,v-18,half*2-6)
- }
- if(upcoming){c.fillStyle=color;c.fillRect(u-half,v+6,half*2*wait/14,3)}
+ t+=' · Welle '+Math.max(1,wave)+'/'+total;
+ const hud=$('bossHud'),top=hud.hidden?0:hud.offsetHeight+6;
+ u=Math.max(79,Math.min(W-79,u));v=Math.max(22+top,Math.min(H-12,v));
+ c.fillStyle='#0c1526ef';c.fillRect(u-75,v-18,150,27)
 }
 if(x===8){
  c.fillStyle='#07101c';c.fillRect(u-32,v+3,64,9);
  c.fillStyle=hp>5?'#bafd63':hp>2?'#ffc354':'#ff6557';c.fillRect(u-30,v+5,hp*6,5);
  t+=' '+hp+'/10'
 }
-c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#141827';c.strokeText(t,u,v);c.fillStyle=color;c.fillText(t,u,v)}}
+c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#141827';c.strokeText(t,u,v);c.fillStyle=color;c.fillText(t,u,v)}
+if(preview)drawCountdown(preview)
+}
 function grid(e){let r=cv.getBoundingClientRect(),u=(e.clientX-r.left-W/2)/S,v=(e.clientY-r.top-H*.51)/S/.62;return [Math.round(u*A+v*B),Math.round(v*A-u*B)]}
 // Safari kann die Zoomgrenze im Viewport ignorieren.
 function blockPinch(e){

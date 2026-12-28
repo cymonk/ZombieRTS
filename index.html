@@ -104,9 +104,21 @@ header span{display:inline-flex;align-items:center;gap:4px}header svg{width:24px
 /* Menüs bleiben scrollbar, die Karte verarbeitet Fingerbewegungen selbst. */
 html,body,button,dialog,aside,#cards,#nodes,#foes{touch-action:pan-x pan-y}
 #map{touch-action:none}
+#bossHud{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:min(560px,92%);pointer-events:none;color:#fff4d7;text-align:center;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,transparent,#150f1bef 17% 83%,transparent);padding:3px 0 6px}
+#bossName{display:block;font:bold clamp(14px,2.1vw,21px) system-ui;letter-spacing:.04em}
+#bossTrack{position:relative;margin:3px auto 0;height:20px;overflow:hidden;border:2px solid #ecb46d;border-radius:6px;background:#290f1b;box-shadow:0 2px 7px #000}
+#bossFill{height:100%;transform-origin:left;background:linear-gradient(#ff9271,#df303e 46%,#941830)}
+#bossTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#21071277 calc(10% - 1px) 10%)}
+#bossHealth{position:absolute;inset:0;z-index:1;font:bold 13px/20px system-ui;text-shadow:0 1px 3px #000,0 0 3px #000}
+@media(max-height:500px){#bossHud{top:0;padding:0;width:80%}#bossName{font-size:13px}#bossTrack{height:14px;margin-top:1px}#bossHealth{font-size:11px;line-height:14px}}
 </style>
 <header><strong>LETZTE RUHE</strong><button id="town">Stadt · Skilltree</button><button id="campaign">Missionen</button><span title="Gruft"><svg role="img" aria-label="Gruft" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#b9aaca" d="M6 36V16L20 5L34 16V36Z"/><path fill="#60537e" d="M2 19L20 2L38 19H32L20 10L8 19Z"/><path fill="#c6ff6a" d="M14 36V26A6 6 0 0 1 26 26V36Z"/></svg><label>Gruft</label> <b id="hp"></b></span><span title="Schrott"><svg role="img" aria-label="Schrott" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#dd803d" d="M17 3h7l1 6 5 2 5-3 4 7-5 4v5l4 4-5 6-5-3-5 2-1 5h-8l-1-6-4-3-5 2-3-7 5-3v-6l-3-4 5-5 5 3 4-1Z"/><circle cx="20" cy="20" r="11" fill="#ffbe63"/><circle cx="20" cy="20" r="5" fill="#334558"/></svg><label>Schrott</label> <b id="cash"></b></span><span title="Knochen"><svg role="img" aria-label="Knochen" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fff1c8" d="M6 26C1 20 9 15 13 20L23 10C18 2 31-2 32 7C42 8 38 21 30 16L19 27C25 35 12 40 11 33C2 37-2 26 6 26Z"/><path stroke="#cca576" d="M15 27 28 14"/></svg><label>Knochen</label> <b id="bone"></b></span><span title="Energie"><svg role="img" aria-label="Energie" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#68e9ff" d="M18 2H34L23 16H35L8 38L16 23H5Z"/><path fill="#fff8b6" stroke="none" d="M20 5H28L17 19H26L15 29L20 20H11Z"/></svg><label>Energie</label> <b id="power"></b></span><span title="Brains"><svg role="img" aria-label="Brains" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#ff8fa9" d="M20 6Q10 0 7 11Q-1 16 4 23Q1 33 12 33Q17 39 21 34Q30 39 33 30Q42 26 36 17Q39 9 30 8Q26 1 20 6Z"/><path fill="none" stroke="#a33b64" d="M20 6Q17 15 21 20V34M7 11Q15 11 13 19L8 22M4 23Q12 21 12 28M30 8Q30 15 24 15M36 17Q28 15 28 23M33 30Q31 24 25 27"/></svg><label>Brains</label> <b id="brains"></b></span><span title="Welle"><svg role="img" aria-label="Welle" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fc7860" d="M3 32L18 17H10V7H35V32H25V24L11 38Z"/></svg><label>Welle</label> <b id="wave"></b></span></header>
-<main><section><canvas id="map"></canvas><div id="msg"></div></section>
+<main><section><canvas id="map"></canvas>
+<div id="bossHud" hidden>
+ <b id="bossName"></b>
+ <div id="bossTrack"><div id="bossFill"></div><span id="bossHealth"></span></div>
+</div>
+<div id="msg"></div></section>
 <aside><small id="district"></small><h2 id="title"></h2><p id="story"></p>
 <div class="row" id="tabs"><button>Türme</button><button>Gebäude</button><button>Truppen</button></div><div id="cards"></div><p id="info"></p>
 <small id="crew"></small><button id="go"></button><p><small id="hint"></small></p>

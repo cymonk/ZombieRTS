@@ -471,7 +471,18 @@ function buildInfo(i){
  const details=tower(i)?'Reichweite '+reach(i).toLocaleString('de')+' · Turm für EP und Stufen anklicken':description(i,types[i][3]);
  return details+' · '+placedByType[i]+' gebaut · +100 % je Bau (aktuell +'+surcharge(i)+' Schrott)'
 }
+function updateBossHud(){
+ const hud=$('bossHud');
+ const boss=!done&&mobs.find(m=>m.boss&&m.life>0&&!m.gone);
+ hud.hidden=!boss;
+ if(!boss)return;
+ const name=enemyBook[boss.kind][0],hpText=Math.ceil(boss.life)+' / '+boss.max+' LP';
+ if($('bossName').textContent!==name)$('bossName').textContent=name;
+ if($('bossHealth').textContent!==hpText)$('bossHealth').textContent=hpText;
+ $('bossFill').style.transform='scaleX('+Math.min(1,boss.life/boss.max)+')'
+}
 function ui(){
+updateBossHud();
 let lack=missing(pick);
 $('info').className=lack?'lack':'';
 for(let el of $('cards').children){
@@ -682,12 +693,19 @@ for(let [x,y,z,t,color] of [[-8,-4,1.5,'▼ TOR','#ff9682'],[8,4,2,'GRUFT','#cdf
 let [u,v]=proj(x,y,z);
 if(x===-8){
  const upcoming=wait>0;
+ const nextBoss=upcoming&&wavePlan[wave]?.find(m=>m.boss);
  t='▼ TOR · Welle '+(upcoming?wave+1:Math.max(1,wave))+'/'+total;
  if(upcoming)t+=' in '+Math.ceil(wait)+' s';
- const half=upcoming?92:68;
- u=Math.max(half+4,Math.min(W-half-4,u));v=Math.max(22,Math.min(H-12,v));
- if(upcoming)color=wait<=4?'#ff957d':'#d5ff91';
- c.fillStyle='#0c1526ef';c.fillRect(u-half,v-18,half*2,27);
+ const half=upcoming?92:68,extra=nextBoss?19:0;
+ const hud=$('bossHud');
+ const top=hud.hidden?0:hud.offsetHeight+6;
+ u=Math.max(half+4,Math.min(W-half-4,u));v=Math.max(22+extra+top,Math.min(H-12,v));
+ if(upcoming)color=nextBoss||wait<=4?'#ff957d':'#d5ff91';
+ c.fillStyle=nextBoss?'#310f1df5':'#0c1526ef';c.fillRect(u-half,v-18-extra,half*2,27+extra);
+ if(nextBoss){
+  c.fillStyle='#ffcf80';c.font='bold 12px system-ui';c.textAlign='center';
+  c.fillText('⚠ Bosswelle · '+enemyBook[nextBoss.kind][0],u,v-18,half*2-6)
+ }
  if(upcoming){c.fillStyle=color;c.fillRect(u-half,v+6,half*2*wait/14,3)}
 }
 if(x===8){

@@ -339,7 +339,7 @@ if(i===3)return custodyTree();
 if(i<0){
 $('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Jeder Sieg öffnet die nächste Mission.';
 nodes.innerHTML=missions.map(([n,t,d],j)=>{
-const won=data.won.includes(j),ok=unlocked(j)||(j>=1&&j<=9);
+const won=data.won.includes(j),ok=unlocked(j)||(j>=1&&j<=10);
 const state=won?'✓ Erneut spielen':!ok?'Gesperrt':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':!unlocked(j)?'Referenz spielen':'Starten';
 const number=String(j+1).padStart(2,'0');
 return '<button class="missionCard '+(ok&&!won?'available':'')+'" '+(ok?'':'disabled')+' onclick="launch('+j+')"><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen</small></button>'}).join('');
@@ -360,7 +360,7 @@ function buy(i,j){
  data.research[i][j]++;data.brains-=cost;save();cards(tab,pick);city(i)
 }
 function launch(j){
-if(!(j>=1&&j<=9)&&!unlocked(j))return;
+if(!(j>=1&&j<=10)&&!unlocked(j))return;
 if(j===mission&&!done){$('city').close();if(!wave)brief();return}
 if(!done&&(wave||guns.length)&&!confirm('Aktuelles Gefecht beenden? Brains bleiben erhalten.'))return;
 data.mission=j;save();reset(j);$('city').close();brief()}
@@ -381,6 +381,40 @@ $('briefExit').onclick=backToMissions;
 $('brief').oncancel=e=>{e.preventDefault();backToMissions()};
 $('briefClose').onclick=()=>$('brief').close();
 $('briefOpen').onclick=brief;
+function setupFullscreen(){
+ const root=document.documentElement;
+ const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+ const leave=document.exitFullscreen||document.webkitExitFullscreen;
+ const supported=enter&&leave&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true);
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const buttons=document.querySelectorAll('.fullscreen');
+ const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ function update(){
+  const on=active(),label=on?'Vollbild verlassen':supported?'Vollbild':'Vollbild-Hilfe';
+  const path=on?'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6';
+  for(const button of buttons){
+   button.hidden=!supported&&(!ios||navigator.standalone);
+   button.title=label;
+   button.setAttribute('aria-label',label);
+   button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="'+path+'"/></svg><span>'+label+'</span>'
+  }
+ }
+ async function toggle(){
+  if(!supported)return alert('Öffne das Spiel in Safari. Wähle „Teilen“ → „Zu Home-Bildschirm hinzufügen“, aktiviere „Als Web-App öffnen“ und starte das Spiel über das neue Symbol.');
+  try{
+   if(active())await leave.call(document);
+   else await enter.call(root)
+  }catch{
+   alert('Der Browser hat den Vollbildwechsel abgelehnt. Öffne das Spiel direkt in einem eigenen Tab.')
+  }
+  update()
+ }
+ for(const button of buttons)button.onclick=toggle;
+ document.addEventListener('fullscreenchange',update);
+ document.addEventListener('webkitfullscreenchange',update);
+ update()
+}
+setupFullscreen();
 $('city').oncancel=e=>{e.preventDefault();$('resume').click()};
 $('after').onclick=()=>{$('end').close();city(-1)};
 
@@ -401,8 +435,9 @@ tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,priso
 $('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select(pick==='+i+'?null:'+i+')" ><img class="buildArt" src="icons/bau/'+buildArt[i]+'.png" alt="" draggable="false"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??null);updateCards()}
 let zoom=1,panX=0,panY=0;
-function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
+function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission===10?0:mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
 function blockedGround(x,y){
+ if(mission===10)return radioBlocked(x,y);
  if(mission===9)return quarryBlocked(x,y);
  if(mission===8)return campBlocked(x,y);
  if(mission===7)return railBlocked(x,y);
@@ -417,13 +452,13 @@ function blockedGround(x,y){
 function reset(chosen){
 const next=missions.findIndex((_,j)=>!data.won.includes(j));
 mission=chosen??(next<0?missions.length-1:next);data.mission=mission;resetCamera();
-const hpBox=$('hp').parentElement,hq=mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
+const hpBox=$('hp').parentElement,hq=mission===10?'Funkgruft':mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
 hpBox.querySelector('label').textContent=hq;hpBox.title=hq;hpBox.querySelector('.resource').alt=hq;
 path();prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
 for(const stats of towerStats)stats.damage=stats.kills=stats.captures=0;
-placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=mission===9?380:190;hp=10;earned=wave=count=spawn=production=0;bones=12;
+placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=mission===10||mission===9?380:190;hp=10;earned=wave=count=spawn=production=0;bones=12;
 workers=[0,1].map(i=>({x:baseX,y:baseY,phase:i*8,clip:2,heading:0}));
 assignHomes();
 for(const w of workers)Object.assign(w,w.home);
@@ -468,7 +503,7 @@ function assignHomes(){
  const score=([x,y])=>(baseX-x)**2+(baseY-y)**2+(y<baseY ? .25 : 0);
  free.sort((a,b)=>score(a)-score(b));
  workers.forEach((w,i)=>{
-  const [x,y]=free[i]||(mission===9?[-5,1]:mission===8?[0,3]:mission===7?[3,2]:mission===6?[4,0]:mission>=4&&mission<=5?[0,-3]:mission===2?[5,-2]:mission===1?[-5,-5]:mission===3?[5,4]:[8-i,6.6]);
+  const [x,y]=free[i]||(mission===10?[0,-1]:mission===9?[-5,1]:mission===8?[0,3]:mission===7?[3,2]:mission===6?[4,0]:mission>=4&&mission<=5?[0,-3]:mission===2?[5,-2]:mission===1?[-5,-5]:mission===3?[5,4]:[8-i,6.6]);
   w.home={x,y}
  })
 }
@@ -477,7 +512,7 @@ if(wave)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
 let target=w.job||w.home,gap=w.job?(w.job.i===3?1.12:.64):0;
-if(mission>=1&&mission<=9){
+if(mission>=1&&mission<=10){
  if(w.destination!==target){w.destination=target;w.path=workerWalk(w,target)}
  while(w.path.length>1&&dist(w,w.path[0])<.001)w.path.shift();
  if(w.path.length>1){target=w.path[0];gap=0}
@@ -492,7 +527,7 @@ if(clip===0){
  const travel=Math.min(dt*5,d-gap);
  w.x+=(target.x-w.x)*travel/d;w.y+=(target.y-w.y)*travel/d
 }else if(w.job){
- if(d<.1&&(mission<1||mission>9)){w.x-=gap;w.heading=Math.PI/2}
+ if(d<.1&&(mission<1||mission>10)){w.x-=gap;w.heading=Math.PI/2}
  if((w.job.work-=dt)<=0){w.job.work=0;w.job=null}
 }else w.heading=0
 }
@@ -621,7 +656,7 @@ let blocked=melee(m,units,dt);
 m.slow-=dt;if(m.slow<=0)m.slowFactor=.48;let boost=mobs.some(a=>a.officer&&a!==m&&dist(m,a)<1.65);
 if(!blocked)m.d+=dt*(sprint?2.16:m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit&&!sprint?(m.slowFactor??.48):1)*(boost?1.3:1);
 if(m.d>=m.track.length-1){m.gone=true;hp=Math.max(0,hp-(m.priest?3:m.chief||m.commander?4:m.boss?5:m.sapper?4:m.truck?3:1));if(!hp)return finish();continue}
-if(mission===7||mission===8||mission===9){[m.x,m.y]=railPoint(m.track,m.d);continue}
+if(mission===7||mission===8||mission===9||mission===10){[m.x,m.y]=railPoint(m.track,m.d);continue}
 let j=Math.floor(m.d),[x,y]=route[m.track[j]],[a,b]=route[m.track[j+1]];m.x=x+(a-x)*(m.d-j);m.y=y+(b-y)*(m.d-j)}
 guns=guns.filter(g=>!g.unit||g.life>0);
 mobs=mobs.filter(m=>!m.gone).sort((a,b)=>a.track.length-a.d-b.track.length+b.d);
@@ -684,7 +719,7 @@ updateBossHud();
 updateCards();
 let lack=pick==null?'':missing(pick);
 $('info').className=lack?'lack':'';
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige '+(mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige '+(mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);
 if(['info','hint','go','msg'].includes(id))buildLabel(el,String(val));
 else if(el.textContent!==String(val))el.textContent=val}
@@ -948,7 +983,7 @@ function gateLayout(){
   const [x,y]=proj(...route[track[0]]);
   reserve(x-S*.6,y-S*.4,S*1.2,S*.8)
  }
- const [hx,hy]=mission===9?proj(-6.55,-1,4.4):mission===8?proj(0,1.52,2.18):mission===7?proj(6.7,2.4,5.2):mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
+ const [hx,hy]=mission===10?proj(0,-3.9,6.38):mission===9?proj(-6.55,-1,4.4):mission===8?proj(0,1.52,2.18):mission===7?proj(6.7,2.4,5.2):mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
  reserve(hx-85,hy-16,170,33);
  const hud=$('bossHud');
  if(!hud.hidden)reserve(0,0,W,hud.offsetHeight);
@@ -991,7 +1026,7 @@ function drawCountdown(preview,place){
   const [x,y]=proj(...route[track[0]]),{boss,count,entries}=preview[i];
   const h=(boss?57:39)+cell*Math.ceil(entries.length/cols);
   const left=Math.max(4,Math.min(W-width-4,x-width/2));
-  const top=Math.max(4,Math.min(H-h-4,mission===8&&i===0?y-S*1.52-h:(mission===1||mission===2||mission===5||(mission===8&&i>0)||(mission===6&&i===1))?y+S*.83:y-S*.5-h));
+  const top=Math.max(4,Math.min(H-h-4,mission===8&&i===0?y-S*1.52-h:(mission===1||mission===2||mission===5||(mission===10&&i===1)||(mission===8&&i>0)||(mission===6&&i===1))?y+S*.83:y-S*.5-h));
   return {x,y,left,top,h,boss,count,i,entries}
  }).sort((a,b)=>a.x-b.x);
  for(const box of labels){
@@ -1029,6 +1064,27 @@ const groundSheet=new Image(),soil=document.createElement('canvas');
 groundSheet.src=window.terrainURL||'boden-atlas.png';
 let plants=[];
 const clinicLights=[[3.44,4],[2,2.44],[-1,3.56],[-4,2.44],[-5.56,1],[-3,-.56],[0,.56],[3,-.56],[5.56,-2],[3,-3.56],[-1,-2.44],[-4.44,-4]];
+function radioGround(ctx,random){
+ plants=[];
+ ctx.fillStyle='#bdcef7';ctx.fillRect(-8.5,-6.5,17,13);
+ for(let i=0;i<3200;i++){
+  ctx.fillStyle=['#ffffff24','#829ee91c','#e6aafa20','#8dffe922'][i%4];
+  ctx.beginPath();ctx.ellipse(random()*17-8.5,random()*13-6.5,.1+random()*.72,random()*.3,-.25,0,7);ctx.fill()
+ }
+ const road=new Path2D();
+ for(const r of routes){
+  road.moveTo(...route[r[0]]);
+  for(let n=1;n<=(r.length-1)*12;n++)road.lineTo(...railPoint(r,n/12))
+ }
+ ctx.lineJoin=ctx.lineCap='round';
+ for(const [w,c] of [[1.35,'#7c91ce'],[1.25,'#efffff'],[1.01,'#44659e'],[.93,'#7096d1'],[.58,'#4268ac'],[.39,'#719fdd']]){
+  ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(road)
+ }
+ ctx.setLineDash([.038,.09]);ctx.strokeStyle='#e6fcff66';ctx.lineWidth=.64;ctx.stroke(road);ctx.setLineDash([]);
+ for(let i=0;i<2200;i++){
+  ctx.fillStyle='#ffffff88';ctx.fillRect(random()*17-8.5,random()*13-6.5,.042,.022)
+ }
+}
 function quarryGround(ctx,random){
  plants=[];
  ctx.fillStyle='#bd7143';ctx.fillRect(-8.5,-6.5,17,13);
@@ -1342,6 +1398,7 @@ function prepareGround(){
  soil.width=(RX*2+1)*scale;soil.height=(RY*2+1)*scale;
  const ctx=soil.getContext('2d');
  ctx.translate(soil.width/2,soil.height/2);ctx.scale(scale,scale);
+ if(mission===10)return radioGround(ctx,random);
  if(mission===9)return quarryGround(ctx,random);
  if(mission===8)return campGround(ctx,random);
  if(mission===7)return railGround(ctx,random);
@@ -1523,7 +1580,7 @@ if(mission>=1&&mission<=3){
  c.strokeStyle='#c2ebff27';c.lineWidth=1;c.stroke()
 }
 for(let track of routes)for(let i=0;i<track.length-1;i+=2){
- if(mission===9||mission===8||mission===7||mission===5&&links[track[i]].length>2)continue;
+ if(mission===10||mission===9||mission===8||mission===7||mission===5&&links[track[i]].length>2)continue;
  let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;
  poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],mission===5?'#9b5048':'#ffd4a2',null)
 }
@@ -1533,6 +1590,7 @@ routes.forEach((track,i)=>{
  const [x,y]=route[track[0]],red=preview?.[i].boss;
  if(!world)poly(square(x,y,.01,.46),red?'#ff1238':preview?'#f9b555':'#e25348')
 })
+if(mission===10&&!world){dot(0,-3.7,1.52,1.8,'#38517e');dot(0,-3,.65,.7,'#5fffee')}
 if(mission===9&&!world){dot(-6,-1,1,1.65,'#df9352');dot(-6,0,.7,.74,'#b8ef46')}
 if(mission===8&&!world){
  dot(0,0,0,2.4,'#423e37');dot(0,0,1.1,1.22,'#69715b');dot(0,0,1.4,.74,'#b8ef46')
@@ -1584,7 +1642,7 @@ if(world){
   c.fillStyle=m.unit||m.work?'#c3fc78':m.slow>0?'#99cb55':'#ff675a';c.fillRect(u-12,v+1,24*Math.max(0,fraction),3)
  }
 }else{
-let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),...(mission>=1&&mission<=9?[]:[{x:baseX,y:baseY,home:true}])];
+let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),...(mission>=1&&mission<=10?[]:[{x:baseX,y:baseY,home:true}])];
 for(let j=-8;j<=8;j+=2)for(let y of [-7,7])objects.push({x:j,y,tree:(j+y)%4===0,grave:true});
 for(let x of [-9,9])for(let y of [-1,1])objects.push({x,y,grave:true});
 objects.sort((a,b)=>depth(a)-depth(b)).forEach(object)}
@@ -1606,11 +1664,12 @@ let [u,v]=proj(x,y,z);
 if(gate!=null){
  if(gate===0)t+=' · Welle '+wave+'/'+total;
  const width=gate===0?150:60;
- const {left,top}=place(u-width/2,(mission===1||mission===2||mission===5||(mission===8&&gate>0)||(mission===6&&gate===1))?proj(x,y)[1]+S*.83:v-18,width,27);
+ const {left,top}=place(u-width/2,(mission===1||mission===2||mission===5||(mission===10&&gate===1)||(mission===8&&gate>0)||(mission===6&&gate===1))?proj(x,y)[1]+S*.83:v-18,width,27);
  u=left+width/2;v=top+18;
  c.fillStyle='#0c1526ef';c.fillRect(left,top,width,27)
 }
 if(t==='GRUFT'){
+ if(mission===10){t='FUNKGRUFT';[u,v]=proj(0,-3.9,6.38)}
  if(mission===9){t='SCHÄDELMINE';[u,v]=proj(-6.55,-1,4.4)}
  if(mission===8){t='BUNKER';[u,v]=proj(0,1.52,2.18)}
  if(mission===7){t='GEISTERLOK';[u,v]=proj(6.7,2.4,5.2)}
@@ -1633,6 +1692,27 @@ for(const g of guns)if(!g.work){
 }
 function grid(e){let r=cv.getBoundingClientRect(),u=(e.clientX-r.left-W/2-panX)/S,v=(e.clientY-r.top-H*.51-panY)/S/.62;return [Math.round(u*A+v*B),Math.round(v*A-u*B)]}
 // Safari kann die Zoomgrenze im Viewport ignorieren.
+// Auf iOS auch bei zwei kurzen Tippgesten auf dieselbe Stelle den Seitenzoom abfangen.
+// Buttons behalten ihre nativen Klicks, die Karte nutzt pointerup.
+if(/iPad|iPhone|iPod/.test(navigator.userAgent)||
+   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
+ let startTap=null,lastTap=null;
+ function resetTap(){startTap=lastTap=null}
+ document.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||e.target.closest('button,a,input,select,textarea'))return resetTap();
+  const {clientX:x,clientY:y}=e.touches[0];
+  startTap={x,y,t:e.timeStamp}
+ },{passive:true,capture:true});
+ document.addEventListener('touchcancel',resetTap,true);
+ document.addEventListener('touchend',e=>{
+  if(!startTap||e.touches.length||e.timeStamp-startTap.t>300)return resetTap();
+  const {clientX:x,clientY:y}=e.changedTouches[0];
+  if(Math.hypot(x-startTap.x,y-startTap.y)>10)return resetTap();
+  if(lastTap&&e.timeStamp-lastTap.t<350&&Math.hypot(x-lastTap.x,y-lastTap.y)<32&&e.cancelable)e.preventDefault();
+  lastTap={x,y,t:e.timeStamp};
+  startTap=null
+ },{passive:false,capture:true})
+}
 function blockPinch(e){
  if(e.type==='touchmove'&&e.touches.length<2)return;
  drag=null;

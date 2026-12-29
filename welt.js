@@ -1649,16 +1649,164 @@ function createWorld(){
  function quarryMotion(){
   dust.forEach((p,i)=>{p.position.y=-1.52+.49*Math.sin(clock*.58+i);p.position.x=.86*Math.cos(clock*.37+i*7)})
  }
+ const beacons=[];
+ function radioStation(){
+  const snow='#b7c8f7',blue='#465489',steel='#394566',red='#cb2342',ice='#9beafa';
+  function ridge(x,z,w,h){
+   part('stone',x,-.44,z,w,h,w,'#6474a6',rand());
+   part('stone',x,h*.23-.26,z,w*.98,h*.49,w*.98,snow,rand())
+  }
+  function pine(x,z,h){
+   post(x,h*.22,z,.13,h*.5,.13,steel);
+   for(let j=0;j<3;j++){
+    const y=h*(.34+.23*j),w=h*(.62-j*.113);
+    peak(x,y,z,w,h*.48,w,'#254967');
+    peak(x,y+h*.064,z,w*.88,h*.42,w*.88,snow)
+   }
+  }
+  function beacon(x,y,z){
+   post(x,y,z,.17,.19,.17,steel);beacons.push([x,y+.17,z]);
+   shine(x,y+.17,z,.92,0xff2659)
+  }
+  function hut(x,z,w,l,h){
+   box(x,h/2,z,w,h,l,blue);
+   box(x,h,z,w+.14,.14,l+.12,steel);
+   box(x,h+.1,z,w+.18,.13,l+.16,snow);
+   for(let i=-1;i<=1;i++)box(x+i*w*.26,h*.57,z+l*.5,.19,.28,.05,amber)
+  }
+  // Verschneite Bergketten und Gletschersee
+  box(0,-1.25,0,36,2,34,blue);
+  for(let i=0;i<80;i++){
+   const x=rand()*30-15,z=8+rand()*7;
+   ridge(x,z,2+rand()*2,2+rand()*2.5);
+   if(i%2===0&&Math.abs(x)>2.3)pine(x,z,2+rand()*2)
+  }
+  for(let j=0;j<52;j++){
+   const x=j*.5-13;
+   shine(x,3.8+Math.sin(j*.32)*.65,-9.6,3.2,j%16<9?0x16c7a6:0x9a42d9);
+   lights.children.at(-1).material.opacity=.23
+  }
+  for(let i=0;i<42;i++){
+   const x=i%21*1.65-16,z=i<21?-12:-9.2,h=1.35+rand()*2.7,w=3+rand()*3;
+   peak(x,h*.35,z,w,h,w,'#414979',i);
+   peak(x,h*.61,z,w*.5,h*.5,w*.5,snow,i)
+  }
+  box(9,.016,-6.3,9,.027,7.6,'#186199');
+  for(let i=0;i<45;i++){
+   let x=4.8+rand()*7,z=-9+rand()*5.6;
+   for(let j=0;j<4;j++){
+    const X=x+rand()*.41,Z=z+rand()*.4-.1;
+    beam(x,.036,z,X,.036,Z,.025,'!#87eeff');x=X;z=Z
+   }
+  }
+  for(const d of [-1,1]){
+   for(let i=-12;i<=12;i++){
+    if(d===1)ridge(i,7.43,2.1,Math.abs(i)<2?1.2:1.3+rand()*1.35);
+    if(d===1&&i<5)ridge(i,-6.45,2,2+rand()*1.85);
+    if(i>=-2||d<0)ridge(d*9.38,i,2,1.4+rand()*1.8);
+    if(i>=-1||d<0)ridge(d*11.1,i,3.8,3+rand()*3)
+   }
+   for(let i=0;i<24;i++){
+    const z=rand()*11-5;
+    if(Math.abs(z-2)>1&&(d<0||z>=-2))pine(d*(9+rand()*1.3),z,1+rand()*1.95)
+   }
+   for(let x=4;x<=8;x++)pine(x*d,6.12,1+rand()*.81);
+   for(let i=0;i<9;i++)pine(d*(2.45+rand()*2),-5.3-rand(),1+rand()*1.6)
+  }
+  for(let x=-8;x<5;x++)ridge(x,-5.56,1.65,1.38+rand());
+  // Funkgruft mit Spitzbogen und vereistem Giebel
+  hut(0,-4,4.52,2.4,1.24);
+  box(0,1,-3.38,2.68,2,1.74,steel);
+  part('pyramid',0,2.28,-3.38,3.27,1.05,2.4,blue);
+  for(let d of [-1,1]){
+   box(d*.77,2.3,-2.39,1.94,.18,.37,snow,0,-d*.52);
+   box(d*1.67,.82,-2.71,.56,1.64,.52,blue);
+   box(d*1.67,1.68,-2.71,.65,.15,.65,snow);
+   beacon(d*1.67,1.81,-2.71);
+   for(let j=0;j<7;j++)peak(d*(.14+j*.21),2.55-j*.12,-2.24,.105,.19+rand()*.38,.105,ice,0,Math.PI);
+   box(d*.53,.66,-2.44,.15,1.33,.16,blue);
+   beam(d*.54,1.28,-2.44,0,1.93,-2.44,.15,ice);
+   for(let j=0;j<3;j++)box(d*(.09+j*.15),.62,-2.47,.12,1.22,.11,'!#36ddc8')
+  }
+  part('pyramid',0,1.52,-2.46,1,.75,.19,'!#55ffe1');
+  shine(0,.68,-2.08,2.23,0x3effcd);
+  orb(0,2.15,-2.37,.46,bone);
+  for(let d of [-1,1])orb(.092*d,2.19,-2.16,.11,dark);
+  // Rot-weißer Gittermast
+  function mast(x,h,z,k){
+   for(let i=0;i<4;i++){
+    const a=(.68-i*.135)*k,b=a-.135*k,y=h+i*.82*k,Y=y+.82*k,col=i%2?snow:red;
+    for(const d of [-1,1])for(const e of [-1,1]){
+     beam(x+a*d,y,z+a*e,x+b*d,Y,z+b*e,.1*k,col);
+     beam(x+a*d,y,z+a*e,x-b*d,Y,z+b*e,.056*k,col);
+     beam(x+a*d,y,z+a*e,x+b*d,Y,z-b*e,.056*k,col)
+    }
+    box(x,Y,z,2*b+.11*k,.076*k,2*b+.11*k,col)
+   }
+   beacon(x,h+3.38*k,z)
+  }
+  mast(0,2.24,-3.91,.91);
+  for(let d of [-1,1]){
+   for(let j=0;j<4;j++)box(d*(1.17+j*.29),1.46-j*.13,-2.61,.3,.22,.52,snow);
+   for(let j=0;j<5;j++)box(d*1.1,.12+j*.23,-2.46,.31,.2,.24,blue);
+   pine(d*7.9,-1,1.71);
+   pine(d*6.79,-2.17,1.43);
+   ridge(d*7.83,0,1.13,1.62)
+  }
+  for(const d of [-1,1]){
+   const x=d*5.25,z=-3.63;
+   hut(x,z,2.21,1.56,.84);
+   post(x,1.32,z,.29,.88,.29,steel);
+   const axis=new T.Vector3(-d*.55,.76,.35).normalize();
+   const q=new T.Quaternion().setFromUnitVectors(up,axis);
+   part('ball',x,1.84,z,2.13,.32,2.13,steel,0,0,q);
+   part('post',x+axis.x*.14,1.84+axis.y*.14,z+axis.z*.14,2,.09,2,snow,0,0,q);
+   for(let j=0;j<8;j++){
+    const v=new T.Vector3(Math.cos(j*Math.PI/4),.18,Math.sin(j*Math.PI/4)).applyQuaternion(q);
+    beam(x+v.x,1.84+v.y,z+v.z,x+axis.x*.73,1.84+axis.y*.73,z+axis.z*.73,.041,blue)
+   }
+   orb(x+axis.x*.75,1.84+axis.y*.75,z+axis.z*.75,.25,steel);
+   beacon(x+d*.87,1.07,z+.51);
+   for(let j=0;j<4;j++)ridge(d*(6.9+rand()),-3.54+rand(),1.72,1.67)
+  }
+  hut(-5.6,4.56,2.58,1.65,1);
+  part('ball',-5.6,1.02,4.56,2.76,1.42,1.89,snow);
+  hut(5.6,4.62,1.78,1.29,.87);mast(5.6,1,4.62,.39);
+  for(let d of [-1,1])pine(d*7.61,4.19,1.64);
+  // Pistenraupe
+  for(let x of [3.58,4.42]){
+   box(x,.19,3,.34,.39,1.13,dark);
+   for(let j=0;j<5;j++)box(x,.2,2.54+j*.22,.38,.42,.07,steel);
+   box(x,.56,3.36,.16,.13,.09,amber)
+  }
+  box(4,.46,3,1,.36,.91,red);
+  box(4,.79,3,.83,.43,.7,'#244267');
+  box(4,.77,3.35,.07,.45,.04,red);
+  box(4,1,3,.95,.12,.8,red);
+  box(4,.2,3.59,1.51,.39,.09,blue,-.11);
+  orb(4,1.15,3,.19,amber)
+ }
+ function radioMotion(){
+  for(const [x,y,z] of beacons)orb(x,y,z,.19,Math.sin(clock*4)>.22?'!#ff465b':'#aa1238');
+  for(let i=0;i<235;i++){
+   const x=(i*17.53+clock*.7)%23-11.5,z=i*13.39%17-8.5;
+   orb(x,6-(clock*(.54+i%5*.08)+i*1.621)%6,z,.028+i%3*.013,'!#ffffff')
+  }
+ }
  function rebuild(){
   clear(scenery);lights.clear();seed=749+mission;texture.needsUpdate=true;
   water.visible=mission===3;meadow.visible=!water.visible&&mission!==1;
   chemicalScene.visible=mission===6;fumes.length=0;
   locomotiveSmoke.length=0;yardMist.length=0;
   for(const {pool,cone} of searchlights)pool.visible=cone.visible=mission===8;
-  dust.length=0;
-  scene.background=mission===9?new T.Color('#803e2c'):mission===8?new T.Color('#101827'):mission===7?dusk:mission===6?new T.Color('#21182d'):mission===5?sunset:mission===2?storm:null;
+  dust.length=0;beacons.length=0;
+  sun.intensity=mission===10?.32:.85;
+  moon.intensity=mission===10?.29:.54;
+  lawn.material.color.setHex(mission===10?0x8491e2:0xffffff);
+  scene.background=mission===10?new T.Color('#374471'):mission===9?new T.Color('#803e2c'):mission===8?new T.Color('#101827'):mission===7?dusk:mission===6?new T.Color('#21182d'):mission===5?sunset:mission===2?storm:null;
   clinicEffects.length=0;
   lawn.material.alphaTest=.5;lawn.material.needsUpdate=true;
+  if(mission===10){radioStation();commit();return}
   if(mission===9){quarry();commit();return}
   if(mission===8){barracks();commit();return}
   if(mission===7){railway();commit();return}
@@ -1847,6 +1995,7 @@ function createWorld(){
   for(let i=0;i<2;i++)for(const mesh of Object.values(wards[i]))mesh.visible=mission===1&&(i?B<.02:A>-.02);
   const rimVisible=[A>-.12,B>-.15,B<.15,A<-.12||Math.abs(B)<.13];
   for(let i=0;i<4;i++)for(const mesh of Object.values(townRim[i]))mesh.visible=mission===4&&rimVisible[i];
+  if(mission===10)radioMotion();
   if(mission===9)quarryMotion();
   if(mission===8)patrol();
   if(mission===7)railMotion();

@@ -72,6 +72,12 @@ function campBlocked(x,y){
  if(walls.has(key(x,y)))return false;
  return (Math.abs(x)<=2&&y>=-2&&y<=1)||campProps.some(([a,b])=>x===a&&y===b)
 }
+function radioBlocked(x,y){
+ if(walls.has(key(x,y)))return false;
+ return y<=-5||y<=-3&&(Math.abs(x)<=2||Math.abs(x)>=4)
+  ||y===-2&&Math.abs(x)>=6||y>=4&&Math.abs(x)>=4
+  ||y===3&&x>=3&&x<=5||Math.abs(x)===8&&y<=0
+}
 function quarryGap(x,y){
  return Math.abs(x)<=1||x===2&&[2,-2,-6].includes(y)||x===-2&&[6,1,-3].includes(y)
 }
@@ -152,6 +158,11 @@ function path(){
    [[8,0],[6,0],[6,1],[4,1],[4,0],[-4,0],[-4,1]],
    [[8,5],[5,5],[5,4],[-3,4],[-3,3],[-5,3],[-5,1]]
   ]
+ }
+ if(mission===10){
+  baseX=0;baseY=-2;
+  const flank=d=>[[8*d,2],[6*d,2],[6*d,1],[5*d,1],[5*d,-1],[3*d,-1],[3*d,1],[1*d,1],[1*d,0],[0,0]];
+  layouts=[flank(-1),[[0,6],[0,5],[-1,5],[-1,3],[1,3],[1,1],[1,0],[0,0]],flank(1)]
  }
  // Gemeinsame Knoten verbinden Wege und erlauben den Wachen, an Kreuzungen abzubiegen.
  function node(x,y){
@@ -239,13 +250,13 @@ function planWaves(){
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===10?' · Halte die Funkgruft. Isolatoren fangen 70 % des Blitzschadens ab. Mutanten regenerieren laufend.':mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{
   let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
   let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';
-  return '<article><div class="enemy"><img src="'+enemyIcon(k).src+'" alt=""><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===9?enemyBook[k][1].replace('zur Gruft','zur Schädelmine').replace('Gruftpunkte','Lebenspunkte'):mission===8?enemyBook[k][1].replace('zur Gruft','zum Bunker').replace('Gruftpunkte','Bunkerpunkte'):mission===7?enemyBook[k][1].replace('zur Gruft','zur Geisterlok').replace('Gruftpunkte','Lebenspunkte'):mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
+  return '<article><div class="enemy"><img src="'+enemyIcon(k).src+'" alt=""><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===10?enemyBook[k][1].replace('zur Gruft','zur Funkgruft').replace('Gruftpunkte','Lebenspunkte'):mission===9?enemyBook[k][1].replace('zur Gruft','zur Schädelmine').replace('Gruftpunkte','Lebenspunkte'):mission===8?enemyBook[k][1].replace('zur Gruft','zum Bunker').replace('Gruftpunkte','Bunkerpunkte'):mission===7?enemyBook[k][1].replace('zur Gruft','zur Geisterlok').replace('Gruftpunkte','Lebenspunkte'):mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
  }).join('');
  foes.scrollTop=0;
  if(!$('brief').open)$('brief').showModal()

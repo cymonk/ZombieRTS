@@ -5,6 +5,9 @@
 !/icons/
 /icons/*
 !/icons/*.png
+!/icons/bau/
+/icons/bau/*
+!/icons/bau/*.png
 !/kampagne.js
 !/spiel.js
 !/arbeiter.png

@@ -394,10 +394,11 @@ if(i===5)return '+'+generatorOutput()+' feste Energiekapazität';
 if(i===3||i===4)return d.replace(/\d+/,output(i));
 if(i===2||i===9)return 'Blitz trifft bis zu '+(i===2?3+rank(2,0):5+rank(2,1))+' Ziele';
 return d}
+const buildArt=["nagelschleuder","giftwerfer","tesla-spule","schrottplatz","beinhaus","generator","grabwache","harpune","seuchenmoerser","kettenblitz","hetzer","gruftkoloss","knochenschuetze","gefaengnis","fangturm"];
 function cards(t,id){
 tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,prison],[6,10,11,12]][t];
 [...$('tabs').children].forEach((el,j)=>{el.className=j===t?'active':'';el.onclick=()=>cards(j)});
-$('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select(pick==='+i+'?null:'+i+')" ><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
+$('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select(pick==='+i+'?null:'+i+')" ><img class="buildArt" src="icons/bau/'+buildArt[i]+'.png" alt="" draggable="false"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??null);updateCards()}
 let zoom=1,panX=0,panY=0;
 function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}

@@ -8,3 +8,15 @@
 !/stadt-recycling.png
 !/Sieg.png
 !/Niederlage.png
+!/welt.js
+!/arbeiter-glb.js
+!/boden-textur.js
+!/vendor/
+/vendor/*
+!/vendor/three.min.js
+!/vendor/GLTFLoader.js
+!/vendor/SkeletonUtils.js
+!/vendor/LICENSE
+!/Missionskonzepte/
+/Missionskonzepte/*
+!/Missionskonzepte/[0-9][0-9]-*.png

@@ -1,5 +1,6 @@
 let wavePlan=[], routes=[], roster=[], links=[], distances=[];
 const RX=8, RY=6;
+let baseX=8,baseY=4;
 function nextStage(){
  for(let k=1;k<=missions.length;k++){
   let j=(mission+k)%missions.length;
@@ -10,10 +11,58 @@ function nextStage(){
 function goNext(){
  let next=nextStage();
  if(next===null){$('after').click();return}
- data.mission=next;save();reset();brief()
+ data.mission=next;save();reset(next);brief()
 }
 function ways(j){return 1+Number(j>=3)+Number(j>=7)}
 function gateText(j){return ways(j)===1?'1 Tor':ways(j)+' Tore'}
+// Inklusive Rastergrenzen. Die letzten beiden Flächen sind Brücken.
+const docks=[[-8,-5,-5,3],[-2,-1,6,4],[1,-6,8,-4],[-4,1,-3,1],[4,-3,4,-2]];
+function dry(x,y){return docks.some(([a,b,u,v])=>x>=a&&x<=u&&y>=b&&y<=v)}
+// Stellplätze der Krankenwagen, Tragen, Scheinwerfer und Torpfeiler.
+const clinicProps=[[6,-5],[7,-5],[-7,4],[-3,-6],[-2,-6],[-7,-5],[8,2],[8,1],[-7,-1],[7,4],[3,6],[5,6]];
+function clinicBlocked(x,y){
+ return clinicProps.some(([u,v])=>x===u&&y===v)||
+  ((x===6||x===7)&&y===-6)||(x===-7&&y===5)||
+  (y===-6&&Math.abs(x+5)===1)
+}
+const transformers=[[-6,-2],[0,-5],[3,3],[-2,5]];
+function stationBlocked(x,y){
+ return transformers.some(([a,b])=>Math.abs(x-a)<=1&&Math.abs(y-b)<=1)||
+  (x>=3&&x<=7&&y<=-3&&!(x===5&&y===-3))||
+  (x>=-7&&x<=-5&&y<=-5)||(x===-8&&y===2)||(x===8&&y===2)
+}
+const marketStalls=[[-2,2],[2,2],[-4,5],[4,5]];
+function townBlocked(x,y){
+ const u=Math.abs(x);
+ return (u<=3&&y<=-4&&!(x===0&&y===-4))||
+  (u>=1&&u<=3&&y===-3)||(u<=1&&y>=3&&y<=5)||
+  marketStalls.some(([a,b])=>y===b&&(x===a||x===a+Math.sign(a)))
+}
+function hallBlocked(x,y){
+ const u=Math.abs(x);
+ return (y<=-4&&!(u===0&&y===-4))||(y===-3&&u>0&&u<=2)||
+  (u<=2&&y>=2&&y<=6)||(u===8&&y===-1)||(u>=7&&y===4)||(u===5&&y===-1)
+}
+// Der Kanal bleibt unter den Stegen durchgängig.
+function effluent(x,y){return Math.abs(x+5.25-.101*y*y)<1.44}
+const chemicalDrums=[[-8,2],[-7,-6],[0,-5],[6,4],[8,3],[-1,6]];
+function plantBlocked(x,y){
+ if(walls.has(key(x,y)))return false;
+ return effluent(x,y)||(x>=5&&y>=-3&&y<=1)||(x>=6&&y===2)||(x===-8&&y===0)||
+  (x>=2&&y<=-5)||chemicalDrums.some(([a,b])=>x===a&&y===b)
+}
+function workerWalk(w,target){
+ const start=[Math.round(w.x),Math.round(w.y)],queue=[[start]],seen=new Set([key(...start)]);
+ for(const path of queue){
+  const [x,y]=path.at(-1);
+  if(covers(target,x,y))return path.map(([x,y])=>({x,y}));
+  for(const [a,b] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
+   if(Math.abs(a)>RX||Math.abs(b)>RY||blockedGround(a,b)||seen.has(key(a,b)))continue;
+   seen.add(key(a,b));queue.push([...path,[a,b]])
+  }
+ }
+ throw Error('Arbeitsweg unterbrochen')
+}
 function path(){
  route.length=0;walls.clear();links=[];
  let nodes=new Map();
@@ -23,6 +72,33 @@ function path(){
  [[-8,0],[-6,0],[-6,2],[a+2,2],[a+2,0],[6,0],[6,4]],
  [[-8,5],[a,5],[a,3],[0,3],[0,5],[6,5],[6,4]]
  ];
+ baseX=mission===0?0:8;baseY=mission===0?0:4;
+ if(mission===0)layouts=[[[-8,-4],[-6,-4],[-6,4],[6,4],[6,-4],[-3,-4],[-3,1],[0,1]]];
+ if(mission===1){
+  baseX=-5;baseY=-6;
+  layouts=[[[4,6],[4,3],[-5,3],[-5,0],[5,0],[5,-3],[-5,-3]]]
+ }
+ if(mission===2){
+  baseX=5;baseY=-3;
+  layouts=[[[-8,5],[-5,5],[-5,2],[-1,2],[-1,0],[-3,0],[-3,-2],[1,-2],[1,0],[6,0],[6,-2],[5,-2]]]
+ }
+ if(mission===3){
+  baseX=5;baseY=8;
+  const quay=[[1,1],[1,3],[3,3],[3,2],[5,2]];
+  layouts=[[[-8,-4],[-6,-4],[-6,1],...quay],[[8,-5],[4,-5],[4,0],[1,0],...quay]]
+ }
+ if(mission===4){
+  baseX=0;baseY=-4;
+  layouts=[-1,1].map(d=>[[8*d,-4],[7*d,-4],[7*d,2],[4*d,2],[4*d,-1],[d,-1],[d,0],[0,0]])
+ }
+ if(mission===5){
+  baseX=0;baseY=-4;
+  layouts=[-1,1].map(d=>[[8*d,6],[4*d,6],[4*d,2],[7*d,2],[7*d,-2],[4*d,-2],[4*d,0],[2*d,0],[2*d,-2],[0,-2]])
+ }
+ if(mission===6){
+  baseX=5;baseY=0;
+  layouts=[-1,1].map(d=>[[-8,5*d],[-6,5*d],[-6,3*d],[-1,3*d],[-1,d],[2,d],[2,3*d],[4,3*d],[4,0]])
+ }
  // Gemeinsame Knoten verbinden Wege und erlauben den Wachen, an Kreuzungen abzubiegen.
  function node(x,y){
   let k=key(x,y);
@@ -31,7 +107,7 @@ function path(){
  }
  routes=layouts.slice(0,ways(mission)).map(([[x,y],...points])=>{
   let ids=[node(x,y)];
-  for(let [tx,ty] of [...points,[8,4]]){
+  for(let [tx,ty] of [...points,[baseX,baseY]]){
    while(x!==tx||y!==ty){
     if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
     let from=ids.at(-1),to=node(x,y);
@@ -108,13 +184,13 @@ function planWaves(){
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung';
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{
   let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
   let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';
-  return '<article><div class="enemy"><canvas width="160" height="160" aria-label="'+enemyBook[k][0]+'"></canvas><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+enemyBook[k][1]+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
+  return '<article><div class="enemy"><canvas width="160" height="160" aria-label="'+enemyBook[k][0]+'"></canvas><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
  }).join('');
  foes.querySelectorAll('canvas').forEach((el,i)=>object({...enemyStats(list[i],1),portrait:el.getContext('2d')}));
  foes.scrollTop=0;

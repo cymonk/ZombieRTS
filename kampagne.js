@@ -41,7 +41,7 @@ function townBlocked(x,y){
 function hallBlocked(x,y){
  const u=Math.abs(x);
  return (y<=-4&&!(u===0&&y===-4))||(y===-3&&u>0&&u<=2)||
-  (u<=2&&y>=2&&y<=6)||(u===8&&y===-1)||(u>=7&&y===4)||(u===5&&y===-1)
+  (u<=2&&y>=2&&y<=6)||(u===8&&y===-1)||(u>=5&&y===4)
 }
 // Der Kanal bleibt unter den Stegen durchgängig.
 function effluent(x,y){return Math.abs(x+5.25-.101*y*y)<1.44}
@@ -50,6 +50,34 @@ function plantBlocked(x,y){
  if(walls.has(key(x,y)))return false;
  return effluent(x,y)||(x>=5&&y>=-3&&y<=1)||(x>=6&&y===2)||(x===-8&&y===0)||
   (x>=2&&y<=-5)||chemicalDrums.some(([a,b])=>x===a&&y===b)
+}
+const railSignals=[[-7,-5],[-7,-1],[-7,3],[-4,-1],[-4,3],[3,-1],[-1,3]];
+const freight=[[-6,6],[-5,6],[1,6],[2,6],[-7,-6],[-6,-6],[-2,-6],[3,-3],[4,-3],[8,-2]];
+function railBlocked(x,y){
+ if(walls.has(key(x,y)))return false;
+ return (y<=-4&&x>=0)||Math.hypot(x-6.5,y-2.45)<3.16||
+  freight.some(([u,v])=>u===x&&v===y)||railSignals.some(([u,v])=>u===x&&v===y)
+}
+// Eine quadratische Kurve pro Gleisknoten für Schienen und Gegnerbewegung.
+function railPoint(track,d){
+ const i=Math.round(d),t=d-i+.5;
+ const [x,y]=route[track[i]],[a,b]=route[track[Math.max(0,i-1)]],[u,v]=route[track[Math.min(track.length-1,i+1)]];
+ if(i===0)return [x+d*(u-x),y+d*(v-y)];
+ if(i===track.length-1)return [x+(i-d)*(a-x),y+(i-d)*(b-y)];
+ const l=(1-t)**2*.5,r=t*t*.5;
+ return [x+l*(a-x)+r*(u-x),y+l*(b-y)+r*(v-y)]
+}
+const campProps=[[-8,0],[-7,0],[-8,1],[-7,1],[7,0],[8,0],[7,1],[8,1],[-5,-6],[-4,-6],[5,-6],[6,-6],[-4,6],[-3,6],[3,6],[4,6]];
+function campBlocked(x,y){
+ if(walls.has(key(x,y)))return false;
+ return (Math.abs(x)<=2&&y>=-2&&y<=1)||campProps.some(([a,b])=>x===a&&y===b)
+}
+function quarryGap(x,y){
+ return Math.abs(x)<=1||x===2&&[2,-2,-6].includes(y)||x===-2&&[6,1,-3].includes(y)
+}
+function quarryBlocked(x,y){
+ if(walls.has(key(x,y)))return false;
+ return quarryGap(x,y)||x<=-5&&y<=0||x<=-6&&y>=4||x>=4&&y<=-6||x>=5&&y===-3||x>=5&&y===3||x<=-7&&y<=2
 }
 function workerWalk(w,target){
  const start=[Math.round(w.x),Math.round(w.y)],queue=[[start]],seen=new Set([key(...start)]);
@@ -93,11 +121,37 @@ function path(){
  }
  if(mission===5){
   baseX=0;baseY=-4;
-  layouts=[-1,1].map(d=>[[8*d,6],[4*d,6],[4*d,2],[7*d,2],[7*d,-2],[4*d,-2],[4*d,0],[2*d,0],[2*d,-2],[0,-2]])
+  // Beide Kolonnen passieren die Kreuzung geradeaus und wechseln die Gartenseite.
+  layouts=[
+   [[-8,6],[-4,6],[-4,1],[6,1],[6,-2],[0,-2]],
+   [[8,6],[3,6],[3,-1],[-6,-1],[-6,-3],[-3,-3],[-3,-2],[0,-2]]
+  ]
  }
  if(mission===6){
   baseX=5;baseY=0;
   layouts=[-1,1].map(d=>[[-8,5*d],[-6,5*d],[-6,3*d],[-1,3*d],[-1,d],[2,d],[2,3*d],[4,3*d],[4,0]])
+ }
+ if(mission===7){
+  baseX=4;baseY=2;
+  layouts=[
+   [[-8,-4],[-5,-4],[-5,-2],[-2,-2],[-2,2],[0,2],[0,0],[2,0],[2,2]],
+   [[-8,0],[-2,0],[-2,-2],[2,-2],[2,2]],
+   [[-8,4],[-5,4],[-5,5],[-3,5],[-3,2],[0,2],[0,0],[2,0],[2,2]]
+  ]
+ }
+ if(mission===8){
+  baseX=0;baseY=2;
+  const half=d=>[[0,-5],[1,-5],[2,-5],[3,-4],[4,-4],[5,-3],[6,-2],[6,-1],[6,0],[6,1],[5,2],[4,3],[3,4],[2,4],[1,4],[0,4]].map(([x,y])=>[d*x,y]);
+  const flank=d=>[[8*d,6],[7*d,5],[6*d,4],[5*d,3],...half(d).slice(1,12).reverse(),...half(-d)];
+  layouts=[[[0,-6],...half(1)],flank(-1),flank(1)]
+ }
+ if(mission===9){
+  baseX=-6;baseY=1;
+  layouts=[
+   [[8,-4],[6,-4],[6,-5],[4,-5],[4,-4],[-3,-4],[-3,-2],[-4,-2],[-4,1]],
+   [[8,0],[6,0],[6,1],[4,1],[4,0],[-4,0],[-4,1]],
+   [[8,5],[5,5],[5,4],[-3,4],[-3,3],[-5,3],[-5,1]]
+  ]
  }
  // Gemeinsame Knoten verbinden Wege und erlauben den Wachen, an Kreuzungen abzubiegen.
  function node(x,y){
@@ -109,7 +163,8 @@ function path(){
   let ids=[node(x,y)];
   for(let [tx,ty] of [...points,[baseX,baseY]]){
    while(x!==tx||y!==ty){
-    if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
+    if(mission===8){x+=Math.sign(tx-x);y+=Math.sign(ty-y)}
+    else if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
     let from=ids.at(-1),to=node(x,y);
     if(!links[from].includes(to)){links[from].push(to);links[to].push(from)}
     ids.push(to)
@@ -184,13 +239,13 @@ function planWaves(){
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{
   let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
   let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';
-  return '<article><div class="enemy"><canvas width="160" height="160" aria-label="'+enemyBook[k][0]+'"></canvas><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
+  return '<article><div class="enemy"><canvas width="160" height="160" aria-label="'+enemyBook[k][0]+'"></canvas><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===9?enemyBook[k][1].replace('zur Gruft','zur Schädelmine').replace('Gruftpunkte','Lebenspunkte'):mission===8?enemyBook[k][1].replace('zur Gruft','zum Bunker').replace('Gruftpunkte','Bunkerpunkte'):mission===7?enemyBook[k][1].replace('zur Gruft','zur Geisterlok').replace('Gruftpunkte','Lebenspunkte'):mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
  }).join('');
  foes.querySelectorAll('canvas').forEach((el,i)=>object({...enemyStats(list[i],1),portrait:el.getContext('2d')}));
  foes.scrollTop=0;

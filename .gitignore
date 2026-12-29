@@ -2,6 +2,9 @@
 /*
 !/.gitignore
 !/index.html
+!/icons/
+/icons/*
+!/icons/*.png
 !/kampagne.js
 !/spiel.js
 !/arbeiter.png

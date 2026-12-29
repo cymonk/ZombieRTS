@@ -63,6 +63,15 @@ let guns,mobs,fx,money,hp,wave,count,spawn,wait,paused,speed,done,pick,angle=.51
 function select(i){pick=i;[...$('cards').children].forEach((el,j)=>el.classList.toggle('on',i===Number(el.dataset.id)));$('sell').style.color=i<0?'#ffc266':''}
 
 const prices=[[85,195,385],[240,390,620],[120,280,530],[95,220,440],[165,330,590],[260,520,850],[180,420,820]];
+const skillImages=[
+ ["doppelschuss","harpune","meisterwerk-schrott","fliessband","schnellbau","sperrfeuer","serienbau"],
+ ["zaeher-schleim","seuchenmoerser","meisterwerk-gift","knochenmuehle","grabritter","nekrose"],
+ ["ueberspannung","kettenblitz","meisterwerk-tesla","dynamo","fernleitung","ueberladung"],
+ ["seilwinde","zellenblock","fangtrupp","hirnernte","weitwurf","langzeitstudie"]
+];
+function skillArt(branch,index){
+ return '<img class="skillArt" src="icons/'+skillImages[branch][index]+'.png" alt="">'
+}
 const skills=[
  [['Doppelschuss','Nägel treffen ein zweites Ziel', ['jeder 3. Schuss','jeder 2. Schuss','jeder Schuss']],
   ['Harpune','Harpunenturm',['freischalten','+0,3 Reichweite','+0,6 Reichweite']],
@@ -109,15 +118,15 @@ const upgradePrices=[25,55,100];
 function tower(i){return i===catcher||i>=0&&i<=2||i>=7&&i<=9}
 function surcharge(i){return types[i][1]*placedByType[i]}
 function price(i){return types[i][1]+surcharge(i)}
-const buildResources={Schrott:'cash',Knochen:'bone',Energie:'power','⚡':'power',Brain:'brains'};
+const buildResources={Schrott:'cash',Knochen:'bone',Energie:'power','⚡':'power',Brain:'brains',Brains:'brains'};
 function buildLabel(el,label){
  if(el.dataset.label===label)return;
  el.dataset.label=label;
  const parts=label.replace('⚡ Energie','Energie').replace('feste Energiekapazität','Energie Kapazität')
-  .split(/(\bSchrott\b|\bKnochen\b|\bEnergie\b|\bBrain\b|⚡)/);
+  .split(/(\bSchrott\b|\bKnochen\b|\bEnergie\b|\bBrains?\b|⚡)/);
  el.replaceChildren(...parts.map((part,i)=>{
   if(i%2===0)return part;
-  const icon=$(buildResources[part]).parentElement.querySelector('svg').cloneNode(true);
+  const icon=$(buildResources[part]).parentElement.querySelector('.resource').cloneNode(true);
   icon.classList.add('buildResource');
   return icon
  }))
@@ -189,7 +198,7 @@ function upgradePanel(g){
   const {remaining,warning,seconds}=catchStatus(g);
   $('towerHint').textContent=[warning,remaining+' Fänge übrig',seconds?Math.ceil(seconds)+' s Ladezeit':'Geladen'].filter(Boolean).join(' · ')
  }else $('towerHint').textContent='Nach der Aufwertung beginnt der EP-Balken bei null.';
- const scrapIcon=()=>$('cash').parentElement.querySelector('svg').cloneNode(true);
+ const scrapIcon=()=>$('cash').parentElement.querySelector('.resource').cloneNode(true);
  $('wallet').replaceChildren(scrapIcon(),' '+money+' verfügbar');
  $('improve').disabled=!canUpgrade(g);
  const improve=$('improve');
@@ -222,7 +231,7 @@ if(needsPrison(i))return 'Erst ein Gefängnis fertigstellen.';
 let deficits=[[price(i)-money,'Schrott'],[power(i)-freeEnergy(),'Energie'],[(troops[i]?.cost||0)-bones,'Knochen']].filter(([n])=>n>0);
 return deficits.length?'Es fehlen '+deficits.map(([n,t])=>n+' '+t).join(' und '):''}
 function brainIcon(){
- return document.querySelector('#brains').parentElement.querySelector('svg').outerHTML
+ return document.querySelector('#brains').parentElement.querySelector('.resource').outerHTML
 }
 // Fangturm und Gefängnis teilen sich zwei Forschungszweige.
 const custodySkills=[
@@ -255,7 +264,7 @@ function custodyTree(){
   const [name,desc,values,unit]=custodySkills[j],r=data.custody[j],cost=custodyCost(j);
   const state=researchState(3,j);
   const label=!cost?'✓ Ausgebaut':state==='locked'?'🔒 '+custodySkills[j-2][0]+' Stufe 1':brainIcon()+' '+cost+(state==='short'?' · '+(cost-data.brains)+' fehlen':' · ✓ Bezahlbar');
-  return '<button class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buyCustody('+j+')">'+name+' · '+r+'/3<small>'+desc+' · '+custody(j).toLocaleString('de')+(cost?' → '+values[r+1].toLocaleString('de'):'')+unit+'</small><b>'+label+'</b></button>'
+  return '<button class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buyCustody('+j+')">'+skillArt(3,j)+name+' · '+r+'/3<small>'+desc+' · '+custody(j).toLocaleString('de')+(cost?' → '+values[r+1].toLocaleString('de'):'')+unit+'</small><b>'+label+'</b></button>'
  }).join('')+'</section>'
  }).join('')
 }
@@ -330,7 +339,7 @@ if(i===3)return custodyTree();
 if(i<0){
 $('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Jeder Sieg öffnet die nächste Mission.';
 nodes.innerHTML=missions.map(([n,t,d],j)=>{
-const won=data.won.includes(j),ok=unlocked(j)||(j>=1&&j<=6);
+const won=data.won.includes(j),ok=unlocked(j)||(j>=1&&j<=9);
 const state=won?'✓ Erneut spielen':!ok?'Gesperrt':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':!unlocked(j)?'Referenz spielen':'Starten';
 const number=String(j+1).padStart(2,'0');
 return '<button class="missionCard '+(ok&&!won?'available':'')+'" '+(ok?'':'disabled')+' onclick="launch('+j+')"><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen</small></button>'}).join('');
@@ -342,7 +351,7 @@ nodes.innerHTML=order.map(j=>{
  const r=rank(i,j),cost=prices[j][r],parent=lockedBy(i,j);
  const state=researchState(i,j);
  const label=r===3?'✓ Ausgebaut':brainIcon()+' '+cost+' · '+(parent?'Benötigt '+parent:data.brains>=cost?'✓ Bezahlbar':(cost-data.brains)+' fehlen');
- return '<button style="--c:'+types[i][2]+'" class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buy('+i+','+j+')">'+n+' · '+r+'/3<small>'+d+' · '+(r===0?values[0]:r===3?values[2]:values[r-1]+' → '+values[r])+'</small><b>'+label+'</b></button>'
+ return '<button style="--c:'+types[i][2]+'" class="'+state+'" '+(state==='ready'?'':'disabled')+' onclick="buy('+i+','+j+')">'+skillArt(i,j)+n+' · '+r+'/3<small>'+d+' · '+(r===0?values[0]:r===3?values[2]:values[r-1]+' → '+values[r])+'</small><b>'+label+'</b></button>'
 }).join('')}
 function unlocked(j){return j>=0&&j<missions.length&&(data.won.includes(j)||j===missions.findIndex((_,i)=>!data.won.includes(i)))}
 function buy(i,j){
@@ -351,7 +360,7 @@ function buy(i,j){
  data.research[i][j]++;data.brains-=cost;save();cards(tab,pick);city(i)
 }
 function launch(j){
-if(!(j>=1&&j<=6)&&!unlocked(j))return;
+if(!(j>=1&&j<=9)&&!unlocked(j))return;
 if(j===mission&&!done){$('city').close();if(!wave)brief();return}
 if(!done&&(wave||guns.length)&&!confirm('Aktuelles Gefecht beenden? Brains bleiben erhalten.'))return;
 data.mission=j;save();reset(j);$('city').close();brief()}
@@ -391,8 +400,11 @@ tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,priso
 $('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select(pick==='+i+'?null:'+i+')" ><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??null);updateCards()}
 let zoom=1,panX=0,panY=0;
-function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
+function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
 function blockedGround(x,y){
+ if(mission===9)return quarryBlocked(x,y);
+ if(mission===8)return campBlocked(x,y);
+ if(mission===7)return railBlocked(x,y);
  if(mission===6)return plantBlocked(x,y);
  if(mission===5)return hallBlocked(x,y);
  if(mission===4)return townBlocked(x,y);
@@ -404,13 +416,13 @@ function blockedGround(x,y){
 function reset(chosen){
 const next=missions.findIndex((_,j)=>!data.won.includes(j));
 mission=chosen??(next<0?missions.length-1:next);data.mission=mission;resetCamera();
-const hpBox=$('hp').parentElement,hq=mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
-hpBox.querySelector('label').textContent=hq;hpBox.title=hq;hpBox.querySelector('svg').setAttribute('aria-label',hq);
+const hpBox=$('hp').parentElement,hq=mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
+hpBox.querySelector('label').textContent=hq;hpBox.title=hq;hpBox.querySelector('.resource').alt=hq;
 path();prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
 for(const stats of towerStats)stats.damage=stats.kills=stats.captures=0;
-placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=190;hp=10;earned=wave=count=spawn=production=0;bones=12;
+placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=mission===9?380:190;hp=10;earned=wave=count=spawn=production=0;bones=12;
 workers=[0,1].map(i=>({x:baseX,y:baseY,phase:i*8,clip:2,heading:0}));
 assignHomes();
 for(const w of workers)Object.assign(w,w.home);
@@ -455,7 +467,7 @@ function assignHomes(){
  const score=([x,y])=>(baseX-x)**2+(baseY-y)**2+(y<baseY ? .25 : 0);
  free.sort((a,b)=>score(a)-score(b));
  workers.forEach((w,i)=>{
-  const [x,y]=free[i]||(mission===6?[4,0]:mission>=4&&mission<=5?[0,-3]:mission===2?[5,-2]:mission===1?[-5,-5]:mission===3?[5,4]:[8-i,6.6]);
+  const [x,y]=free[i]||(mission===9?[-5,1]:mission===8?[0,3]:mission===7?[3,2]:mission===6?[4,0]:mission>=4&&mission<=5?[0,-3]:mission===2?[5,-2]:mission===1?[-5,-5]:mission===3?[5,4]:[8-i,6.6]);
   w.home={x,y}
  })
 }
@@ -464,7 +476,7 @@ if(wave)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
 let target=w.job||w.home,gap=w.job?(w.job.i===3?1.12:.64):0;
-if(mission>=1&&mission<=6){
+if(mission>=1&&mission<=9){
  if(w.destination!==target){w.destination=target;w.path=workerWalk(w,target)}
  while(w.path.length>1&&dist(w,w.path[0])<.001)w.path.shift();
  if(w.path.length>1){target=w.path[0];gap=0}
@@ -479,7 +491,7 @@ if(clip===0){
  const travel=Math.min(dt*5,d-gap);
  w.x+=(target.x-w.x)*travel/d;w.y+=(target.y-w.y)*travel/d
 }else if(w.job){
- if(d<.1&&(mission<1||mission>6)){w.x-=gap;w.heading=Math.PI/2}
+ if(d<.1&&(mission<1||mission>9)){w.x-=gap;w.heading=Math.PI/2}
  if((w.job.work-=dt)<=0){w.job.work=0;w.job=null}
 }else w.heading=0
 }
@@ -608,6 +620,7 @@ let blocked=melee(m,units,dt);
 m.slow-=dt;if(m.slow<=0)m.slowFactor=.48;let boost=mobs.some(a=>a.officer&&a!==m&&dist(m,a)<1.65);
 if(!blocked)m.d+=dt*(sprint?2.16:m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit&&!sprint?(m.slowFactor??.48):1)*(boost?1.3:1);
 if(m.d>=m.track.length-1){m.gone=true;hp=Math.max(0,hp-(m.priest?3:m.chief||m.commander?4:m.boss?5:m.sapper?4:m.truck?3:1));if(!hp)return finish();continue}
+if(mission===7||mission===8||mission===9){[m.x,m.y]=railPoint(m.track,m.d);continue}
 let j=Math.floor(m.d),[x,y]=route[m.track[j]],[a,b]=route[m.track[j+1]];m.x=x+(a-x)*(m.d-j);m.y=y+(b-y)*(m.d-j)}
 guns=guns.filter(g=>!g.unit||g.life>0);
 mobs=mobs.filter(m=>!m.gone).sort((a,b)=>a.track.length-a.d-b.track.length+b.d);
@@ -670,7 +683,7 @@ updateBossHud();
 updateCards();
 let lack=pick==null?'':missing(pick);
 $('info').className=lack?'lack':'';
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige '+(mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige '+(mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);
 if(['info','hint','go','msg'].includes(id))buildLabel(el,String(val));
 else if(el.textContent!==String(val))el.textContent=val}
@@ -930,7 +943,7 @@ function gateLayout(){
   const [x,y]=proj(...route[track[0]]);
   reserve(x-S*.6,y-S*.4,S*1.2,S*.8)
  }
- const [hx,hy]=mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
+ const [hx,hy]=mission===9?proj(-6.55,-1,4.4):mission===8?proj(0,1.52,2.18):mission===7?proj(6.7,2.4,5.2):mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
  reserve(hx-85,hy-16,170,33);
  const hud=$('bossHud');
  if(!hud.hidden)reserve(0,0,W,hud.offsetHeight);
@@ -973,7 +986,7 @@ function drawCountdown(preview,place){
   const [x,y]=proj(...route[track[0]]),{boss,count,entries}=preview[i];
   const h=(boss?57:39)+cell*Math.ceil(entries.length/cols);
   const left=Math.max(4,Math.min(W-width-4,x-width/2));
-  const top=Math.max(4,Math.min(H-h-4,(mission===1||mission===2||mission===5||(mission===6&&i===1))?y+S*.83:y-S*.5-h));
+  const top=Math.max(4,Math.min(H-h-4,mission===8&&i===0?y-S*1.52-h:(mission===1||mission===2||mission===5||(mission===8&&i>0)||(mission===6&&i===1))?y+S*.83:y-S*.5-h));
   return {x,y,left,top,h,boss,count,i,entries}
  }).sort((a,b)=>a.x-b.x);
  for(const box of labels){
@@ -1011,6 +1024,94 @@ const groundSheet=new Image(),soil=document.createElement('canvas');
 groundSheet.src=window.terrainURL||'boden-atlas.png';
 let plants=[];
 const clinicLights=[[3.44,4],[2,2.44],[-1,3.56],[-4,2.44],[-5.56,1],[-3,-.56],[0,.56],[3,-.56],[5.56,-2],[3,-3.56],[-1,-2.44],[-4.44,-4]];
+function quarryGround(ctx,random){
+ plants=[];
+ ctx.fillStyle='#bd7143';ctx.fillRect(-8.5,-6.5,17,13);
+ for(let i=0;i<5600;i++){
+  ctx.fillStyle=i%2?'#ffcd731c':'#642e281d';
+  ctx.beginPath();ctx.arc(random()*17-8.5,random()*13-6.5,random()*.33,0,7);ctx.fill()
+ }
+ const road=new Path2D();
+ for(const r of routes){
+  road.moveTo(...route[r[0]]);
+  for(let n=1;n<=(r.length-1)*10;n++)road.lineTo(...railPoint(r,n/10))
+ }
+ ctx.lineJoin=ctx.lineCap='round';
+ for(const [w,c] of [[1.14,'#71332b66'],[1,'#975032'],[.87,'#e49c56'],[.67,'#ffc975'],[.51,'#df9654'],[.42,'#f8bc6e']]){
+  ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(road)
+ }
+ for(let i=0;i<12500;i++){
+  ctx.fillStyle=i%2?'#64272335':'#ffe89955';
+  ctx.fillRect(random()*17-8.5,random()*13-6.5,.015+random()*.06,.03)
+ }
+ if(world)for(const [x,y] of tiles)if(quarryGap(x,y))ctx.clearRect(x-.505,y-.505,1.01,1.01)
+}
+function campGround(ctx,random){
+ plants=[];
+ ctx.fillStyle='#41442d';ctx.fillRect(-8.5,-6.5,17,13);
+ for(let i=0;i<5000;i++){
+  ctx.fillStyle=i%2?'#bfa14b19':'#151b2a25';ctx.beginPath();
+  ctx.arc(random()*17-8.5,random()*13-6.5,random()*.36,0,7);ctx.fill()
+ }
+ const road=new Path2D();
+ for(const r of routes){
+  road.moveTo(...route[r[0]]);
+  for(let n=1;n<=(r.length-1)*10;n++)road.lineTo(...railPoint(r,n/10))
+ }
+ ctx.lineJoin=ctx.lineCap='round';
+ for(const [w,col] of [[1.38,'#26262a'],[1.27,'#644336'],[1.06,'#976445'],[.76,'#684335'],[.56,'#ac7652'],[.4,'#654033'],[.23,'#966445']]){
+  ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke(road)
+ }
+ for(let n=0;n<18000;n++){
+  ctx.fillStyle=n%2?'#14132144':'#d6a75738';
+  ctx.fillRect(random()*17-8.5,random()*13-6.5,random()*.076,.024)
+ }
+ for(const [x,y] of route)for(let j=0;j<20;j++){
+  ctx.fillStyle='#35232952';ctx.fillRect(x+random()-.5,y+random()-.5,.07,.045)
+ }
+ for(const [x,y] of [[-7,1],[7,1],[-4,-6],[4,6],[-4,3],[4,3],[0,-5]]){
+  const g=ctx.createRadialGradient(x,y,0,x,y,1.58);
+  g.addColorStop(0,'#ffb541a0');g.addColorStop(1,'#ffad2200');
+  ctx.fillStyle=g;ctx.fillRect(x-1.6,y-1.6,3.2,3.2)
+ }
+}
+function railGround(ctx,random){
+ plants=[];
+ ctx.fillStyle='#565944';ctx.fillRect(-8.5,-6.5,17,13);
+ for(let i=0;i<6200;i++){
+  ctx.fillStyle=i%2?'#20203820':'#b9ad6621';ctx.beginPath();
+  ctx.arc(random()*17-8.5,random()*13-6.5,random()*.23,0,7);ctx.fill()
+ }
+ const tracks=routes.map(track=>{
+  const line=[];
+  for(let n=0;n<=(track.length-1)*12;n++){
+   const d=n/12,[x,y]=railPoint(track,d);
+   const [u,v]=railPoint(track,d+.001);
+   line.push({x,y,a:Math.atan2(v-y,u-x)})
+  }
+  return line
+ });
+ function stroke(line,offset,width,col){
+  ctx.strokeStyle=col;ctx.lineWidth=width;ctx.beginPath();
+  for(const {x,y,a} of line)ctx.lineTo(x-offset*Math.sin(a),y+offset*Math.cos(a));
+  ctx.stroke()
+ }
+ for(const line of tracks)stroke(line,0,1.08,'#47404a');
+ for(const line of tracks)for(const {x,y} of line){
+  for(let j=0;j<20;j++){
+   ctx.fillStyle=j%2?'#b29b8c5c':'#17142766';ctx.beginPath();
+   ctx.arc(x+random()*1.14-.57,y+random()*1.14-.57,random()*.052,0,7);ctx.fill()
+  }
+ }
+ for(const line of tracks)for(let i=0;i<line.length;i+=3){
+  const {x,y,a}=line[i];ctx.save();ctx.translate(x,y);ctx.rotate(a);
+  ctx.fillStyle='#251d29';ctx.fillRect(-.08,-.43,.17,.89);
+  ctx.fillStyle='#966047';ctx.fillRect(-.07,-.42,.12,.84);
+  ctx.fillStyle='#cd9368';ctx.fillRect(-.07,-.42,.026,.84);ctx.restore()
+ }
+ for(const [w,col] of [[.118,'#231e30'],[.076,'#b27c5e'],[.036,'#ffe0ae']])
+  for(const line of tracks)for(const d of [-.282,.282])stroke(line,d,w,col)
+}
 function plantGround(ctx,random){
  plants=[];
  for(const [x,y] of tiles){
@@ -1055,12 +1156,12 @@ function hallGround(ctx,random){
   const pts=r.map(id=>route[id]);
   paths.moveTo(Math.sign(pts[0][0])*8.5,6);
   for(let j=1;j<pts.length-1;j++){
-   const [x,y]=pts[j],[u,v]=pts[j+1];paths.arcTo(x,y,u,v,.92)
+   const [x,y]=pts[j],[u,v]=pts[j+1];paths.arcTo(x,y,u,v,.46)
   }
   paths.lineTo(0,-4)
  }
  ctx.fillStyle='#9f6254';ctx.beginPath();ctx.ellipse(0,4,2.69,2.5,0,0,7);ctx.fill();
- for(const [w,col] of [[1.38,'#583432'],[1.29,'#dda896'],[1.16,'#963c45'],[1.06,'#c38d77']]){
+ for(const [w,col] of [[.98,'#583432'],[.93,'#dda896'],[.86,'#963c45'],[.79,'#c38d77']]){
   ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke(paths)
  }
  const paving=document.createElement('canvas');
@@ -1074,7 +1175,7 @@ function hallGround(ctx,random){
    p.strokeStyle='#7f41344a';p.lineWidth=.013;p.beginPath();p.moveTo(x,y);p.lineTo(x+.13,y+.22);p.lineTo(x+.28,y+.18);p.stroke()
   }
  }
- p.globalCompositeOperation='destination-in';p.lineWidth=1.06;p.stroke(paths);
+ p.globalCompositeOperation='destination-in';p.lineWidth=.79;p.stroke(paths);
  ctx.drawImage(paving,-8.5,-6.5,17,13)
 }
 function townGround(ctx,random){
@@ -1236,6 +1337,9 @@ function prepareGround(){
  soil.width=(RX*2+1)*scale;soil.height=(RY*2+1)*scale;
  const ctx=soil.getContext('2d');
  ctx.translate(soil.width/2,soil.height/2);ctx.scale(scale,scale);
+ if(mission===9)return quarryGround(ctx,random);
+ if(mission===8)return campGround(ctx,random);
+ if(mission===7)return railGround(ctx,random);
  if(mission===6)return plantGround(ctx,random);
  if(mission===5)return hallGround(ctx,random);
  if(mission===4)return townGround(ctx,random);
@@ -1338,8 +1442,9 @@ function badgeIcon(id){
    full:'<path fill="none" stroke="#ffae49" stroke-width="2" d="M4 8V5a4 4 0 0 1 8 0v3"/><rect x="1" y="7" width="14" height="9" rx="2" fill="#ffae49"/><path stroke="#271931" stroke-width="2" d="M8 9v5"/>',
    missing:'<path stroke="#ff7761" stroke-width="3" d="M2 2l12 12M14 2L2 14"/>'
   };
-  const svg=art[id]?document.createElementNS('http://www.w3.org/2000/svg','svg'):$(id).parentElement.querySelector('svg').cloneNode(true);
-  if(art[id]){svg.setAttribute('viewBox','0 0 16 16');svg.innerHTML=art[id]}
+  if(!art[id])return $(id).parentElement.querySelector('.resource');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 16 16');svg.innerHTML=art[id]
   svg.setAttribute('width',48);svg.setAttribute('height',48);
   const img=badgeIcons[id]=new Image();
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
@@ -1412,13 +1517,26 @@ if(mission>=1&&mission<=3){
  }
  c.strokeStyle='#c2ebff27';c.lineWidth=1;c.stroke()
 }
-for(let track of routes)for(let i=0;i<track.length-1;i+=2){let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u ]],mission===5?'#9b5048':'#ffd4a2',null)}
+for(let track of routes)for(let i=0;i<track.length-1;i+=2){
+ if(mission===9||mission===8||mission===7||mission===5&&links[track[i]].length>2)continue;
+ let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;
+ poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],mission===5?'#9b5048':'#ffd4a2',null)
+}
 enemyHits.length=0;
 const preview=wave===0||wait>0?gatePreview(wavePlan[wave]):null;
 routes.forEach((track,i)=>{
  const [x,y]=route[track[0]],red=preview?.[i].boss;
  if(!world)poly(square(x,y,.01,.46),red?'#ff1238':preview?'#f9b555':'#e25348')
 })
+if(mission===9&&!world){dot(-6,-1,1,1.65,'#df9352');dot(-6,0,.7,.74,'#b8ef46')}
+if(mission===8&&!world){
+ dot(0,0,0,2.4,'#423e37');dot(0,0,1.1,1.22,'#69715b');dot(0,0,1.4,.74,'#b8ef46')
+}
+if(mission===7&&!world){
+ dot(6.5,2.45,0,2.95,'#745046');
+ poly([[5,3],[7,0],[8,1],[6,4]],'#242538');
+ dot(5.5,3.5,.9,.72,'#b8ef46')
+}
 if(mission===6&&!world){
  dot(7,-1,0,1.8,'#603769');dot(7,-1,1,1.5,'#bcff29');dot(7,-1,1.7,.73,'#697c24')
 }
@@ -1461,7 +1579,7 @@ if(world){
   c.fillStyle=m.unit||m.work?'#c3fc78':m.slow>0?'#99cb55':'#ff675a';c.fillRect(u-12,v+1,24*Math.max(0,fraction),3)
  }
 }else{
-let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),...(mission>=1&&mission<=6?[]:[{x:baseX,y:baseY,home:true}])];
+let objects=[...guns,...mobs,...workers.map(w=>({...w,worker:true})),...(mission>=1&&mission<=9?[]:[{x:baseX,y:baseY,home:true}])];
 for(let j=-8;j<=8;j+=2)for(let y of [-7,7])objects.push({x:j,y,tree:(j+y)%4===0,grave:true});
 for(let x of [-9,9])for(let y of [-1,1])objects.push({x,y,grave:true});
 objects.sort((a,b)=>depth(a)-depth(b)).forEach(object)}
@@ -1483,11 +1601,14 @@ let [u,v]=proj(x,y,z);
 if(gate!=null){
  if(gate===0)t+=' · Welle '+wave+'/'+total;
  const width=gate===0?150:60;
- const {left,top}=place(u-width/2,(mission===1||mission===2||mission===5||(mission===6&&gate===1))?proj(x,y)[1]+S*.83:v-18,width,27);
+ const {left,top}=place(u-width/2,(mission===1||mission===2||mission===5||(mission===8&&gate>0)||(mission===6&&gate===1))?proj(x,y)[1]+S*.83:v-18,width,27);
  u=left+width/2;v=top+18;
  c.fillStyle='#0c1526ef';c.fillRect(left,top,width,27)
 }
 if(t==='GRUFT'){
+ if(mission===9){t='SCHÄDELMINE';[u,v]=proj(-6.55,-1,4.4)}
+ if(mission===8){t='BUNKER';[u,v]=proj(0,1.52,2.18)}
+ if(mission===7){t='GEISTERLOK';[u,v]=proj(6.7,2.4,5.2)}
  if(mission===6){t='MUTANTENTANK';[u,v]=proj(7.3,-.6,5.6)}
  if(mission===5)t='RATHAUS';
  if(mission===4)t='HERRENHAUS';

@@ -19,7 +19,7 @@ function createWorld(){
  texture.encoding=T.sRGBEncoding;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const lawn=new T.Mesh(new T.PlaneGeometry(17,13),new T.MeshLambertMaterial({map:texture}));
  lawn.receiveShadow=true;lawn.rotation.x=-Math.PI/2;scene.add(lawn);
- const shapes={box:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(.5),ball:new T.SphereGeometry(.5,10,7),post:new T.CylinderGeometry(.5,.5,1,10),spire:new T.ConeGeometry(.5,1,8),pyramid:new T.ConeGeometry(.707,1,4).rotateY(Math.PI/4)};
+ const shapes={fort:new T.CylinderGeometry(.427,.54,1,8).rotateY(Math.PI/8),coil:new T.TorusGeometry(.44,.037,4,10),box:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(.5),ball:new T.SphereGeometry(.5,10,7),post:new T.CylinderGeometry(.5,.5,1,10),spire:new T.ConeGeometry(.5,1,8),pyramid:new T.ConeGeometry(.707,1,4).rotateY(Math.PI/4)};
  const lit=new T.MeshStandardMaterial({roughness:.88,flatShading:true}),bright=new T.MeshBasicMaterial();
  const obj=new T.Object3D(),tint=new T.Color(),up=new T.Vector3(0,1,0);
  const scenery={},live={};
@@ -925,7 +925,7 @@ function createWorld(){
    }
    for(let j=0;j<7;j++){
     const x=(4.76+.15*j)*d;
-    orb(x,.21,-.91,.27,leaf);orb(x,.34,-.88,.125,j%2?'#ed1339':'#ab223a')
+    orb(x,.21,3.8,.27,leaf);orb(x,.34,3.83,.125,j%2?'#ed1339':'#ab223a')
    }
    for(let j=-3;j<=6;j++){
     box(9.42*d,.23,j,.43,.48,.99,rose);box(9.42*d,.5,j,.54,.1,1,ivory);
@@ -933,7 +933,7 @@ function createWorld(){
    }
    for(let j=0;j<7;j++){
     box(d*(7.98-j*.21),.19,4.39,.23,.37,.24,leaf);
-    box(d*(4.73+j*.14),.19,-.55,.23,.37,.22,leaf)
+    box(d*(4.73+j*.14),.19,3.95,.23,.37,.22,leaf)
    }
    for(const [u,z,h] of [[5,-5.3,4.88],[9.4,-2,3.1]]){
     post(u*d,h/2,z,.074,h,.074,gold);orb(u*d,h,z,.19,glint)
@@ -1138,13 +1138,530 @@ function createWorld(){
    orb(x+1.21*Math.sin(a),1+t*2.25,-.68+1.21*Math.cos(a),.05+.075*t,'!#edff81')
   }
  }
+ const locomotiveSmoke=[],yardMist=[];
+ const duskCanvas=document.createElement('canvas');
+ duskCanvas.width=1024;duskCanvas.height=640;
+ const dusk=new T.CanvasTexture(duskCanvas);dusk.encoding=T.sRGBEncoding;
+ function railway(){
+  const p=duskCanvas.getContext('2d'),fade=p.createLinearGradient(0,0,0,640);
+  fade.addColorStop(0,'#444058');fade.addColorStop(.4,'#75738b');fade.addColorStop(1,'#17192a');
+  p.fillStyle=fade;p.fillRect(0,0,1024,640);
+  for(let n=0;n<260;n++){
+   const x=rand()*1024,y=rand()*640,r=rand()*110+16;
+   const cloud=p.createRadialGradient(x,y,0,x,y,r);
+   cloud.addColorStop(0,n%3?'#a6abca36':'#15172b5c');cloud.addColorStop(1,'#40445b00');
+   p.fillStyle=cloud;p.fillRect(x-r,y-r,2*r,2*r)
+  }
+  dusk.needsUpdate=true;
+  for(let i=0;i<18;i++){
+   shine(0,.35,0,1,0x9395b1);
+   const fog=lights.children.at(-1);fog.material.opacity=.35;fog.material.blending=T.NormalBlending;yardMist.push(fog)
+  }
+  const ink='#1c1c2a',iron='#384153',teal='#30505b',gold='#c4904c',wood='#754634',red='#873339',lamp='!#ffbe60';
+  box(0,-.52,0,21,.95,17.4,ink);
+  for(const d of [-1,1]){
+   for(let j=0;j<21;j++){
+    const x=j-10,z=d*8.46;
+    post(x,.38,z,.079,.81,.079,ink);peak(x,.86,z,.18,.28,.18,ink);
+    for(let i=1;i<5;i++)post(x+i*.2,.36,z,.034,.74,.034,ink);
+    if(j%5===1)lantern(x,z,1.27)
+   }
+   for(const h of [.12,.66])box(0,h,d*8.46,20.87,.063,.078,ink)
+  }box(0,-.16,0,20.86,.24,17.28,'#484550');
+  function track(x,z,w){
+   box(x,-.025,z,w,.16,1.32,'#393742');
+   for(let j=.1;j<w;j+=.28)box(x-w/2+j,.085,z,.16,.08,.99,wood);
+   for(const k of [-1,1])box(x,.15,z+k*.32,w,.084,.08,'#a99787')
+  }
+  function wagon(x,z,coal){
+   box(x,.49,z,2.88,.21,1.19,ink);
+   for(const d of [-1,1]){
+    for(const k of [-1,1]){
+     beam(x+k*.97,.32,z+d*.44,x+k*.97,.32,z+d*.64,.42,ink);
+     orb(x+k*.97,.32,z+d*.65,.16,slate)
+    }
+    box(x,.61,z+.61*d,2.85,.14,.08,iron)
+   }
+   const h=coal?.57:1.04;
+   box(x,.57+h/2,z,2.76,h,1.08,'#64303a');
+   for(let j=-5;j<=5;j++)box(x+j*.251,.57+h/2,z,.046,h,1.13,wood);
+   for(const d of [-1,1]){
+    box(x+d*1.35,.57+h/2,z,.08,h,1.17,ink);
+    box(x,.57+h,z,2.83,.07,1.21,iron);
+    beam(x+d*1.31,.61,z+.575,x+d*.53,.54+h,z+.575,.06,iron)
+   }
+   if(coal){
+    for(let n=0;n<40;n++)part('stone',x+rand()*2.38-1.19,1.18+rand()*.16,z+rand()*.86-.43,.39,.33,.41,ink,rand()*3)
+   }else{
+    for(let j=-2;j<=2;j++)box(x,1.76-j*j*.034,z+j*.245,2.88,.105,.27,'#644754');
+    for(let j=-1;j<=1;j++)box(x+j*1.3,1.75,z,.072,.126,1.17,iron)
+   }
+  }
+  track(-5.46,-7.2,9.78);track(-4.75,7.65,11.38);
+  wagon(-8.14,-7.2);wagon(-3.48,-7.2);wagon(-6.8,7.65);wagon(-3.32,7.65,true);
+  for(const [x,z] of freight){
+   box(x,.34,z,.87,.68,.78,wood);
+   for(const d of [-1,1]){
+    box(x+d*.34,.35,z,.085,.73,.85,'#ae805e');box(x,.33,z+d*.37,.91,.68,.04,wood)
+   }
+   beam(x-.37,.07,z+.414,x+.37,.62,z+.414,.079,'#bc8964')
+  }
+  // Bahnsteig, Rundbogendach und Bahnhofsuhr.
+  box(4.72,.17,-5.97,10.43,.45,4.76,'#73616a');
+  box(4.72,.42,-3.69,10.42,.09,.19,'#cfb596');
+  function concourse(x,w){
+   box(x,1.36,-6.69,w,1.92,1.8,iron);
+   for(let j=0;j<w-.2;j+=.51){
+    box(x-w/2+.26+j,1.32,-5.76,.42,1.49,.051,lamp);
+    box(x-w/2+.26+j,1.53,-5.7,.45,.07,.058,ink)
+   }
+   for(let i=0;i<14;i++){
+    const a=i*Math.PI/14,b=a+Math.PI/14;
+    const v=(u,k)=>[x+k,2.44+1.23*Math.sin(u),-6+1.97*Math.cos(u)];
+    for(const k of [-w/2,-w/4,0,w/4,w/2])beam(...v(a,k),...v(b,k),.112,ink);
+    if(i%3===0)beam(...v(a,-w/2),...v(a,w/2),.098,iron);
+    const mid=(a+b)/2;
+    box(x,2.44+1.23*Math.sin(mid),-6+1.97*Math.cos(mid),Math.hypot(1.97*Math.sin(mid),1.23*Math.cos(mid))*.23,.065,w,'#667487',Math.PI/2,Math.atan2(1.23*Math.cos(mid),1.97*Math.sin(mid)))
+   }
+   for(const k of [-1,0,1]){
+    const X=x+k*w*.486;
+    post(X,1.42,-4.05,.14,2.1,.14,ink);
+    for(const d of [-1,1])beam(X,1.95,-4.05,X+d*.45,2.43,-4.05,.077,ink);
+    lantern(X+.15,-4.07,1.81)
+   }
+   box(x,2.41,-4.05,w,.14,.15,ink)
+  }
+  concourse(2.06,5);concourse(8.17,3.54);
+  box(5.5,2.24,-4.66,1.67,3.92,1.62,'#59454c');
+  for(const h of [.61,2.43,4.16])box(5.5,h,-4.66,1.91,.145,1.82,iron);
+  for(const d of [-1,1])box(5.5+d*.72,2.22,-3.81,.11,3.68,.17,'#aa8e75');
+  box(5.5,1.39,-3.81,.79,1.42,.07,lamp);
+  box(5.5,1.39,-3.74,.06,1.5,.07,ink);
+  for(let i=0;i<3;i++)box(5.5,1+i*.36,-3.73,.79,.05,.05,ink);
+  part('pyramid',5.5,4.77,-4.66,1.91,1.17,1.91,teal);orb(5.5,5.43,-4.66,.22,gold);
+  beam(5.5,3.31,-3.85,5.5,3.31,-3.7,1.32,gold);
+  beam(5.5,3.31,-3.7,5.5,3.31,-3.65,1.19,'!#ffe4a3');
+  for(let j=0;j<12;j++){
+   const a=j*Math.PI/6;
+   box(5.5+.49*Math.sin(a),3.31+.49*Math.cos(a),-3.61,.043,.115,.04,ink,0,-a)
+  }
+  for(const d of [-1,1])beam(5.5,3.31,-3.57,5.5+d*.29,3.54+(d+1)*.056,-3.57,.055,ink);
+  for(const x of [1,3.4,6.65,8.85]){
+   box(x,.71,-4.95,1.24,.09,.39,wood);box(x,.97,-5.13,1.24,.42,.09,wood);
+   for(const d of [-1,1])box(x+d*.45,.55,-4.96,.07,.31,.32,ink)
+  }
+  for(const [x,z] of railSignals){
+   const Z=z+.2;
+   post(x,.64,Z,.086,1.34,.086,iron);box(x,.13,Z,.26,.25,.25,ink);
+   beam(x,1.25,Z,x+.66,1.46,Z,.12,red);
+   for(const n of [1,3])box(x+.13*n,1.25+.041*n,Z,.12,.135,.12,bone,0,.31);
+   orb(x+.67,1.46,Z,.19,'!#ff3028');shine(x+.67,1.46,Z,.62,0xff2200)
+  }
+  // Radiale Bohlen und genieteter Außenring der Drehscheibe.
+  const X=6.5,Z=2.45;
+  post(X,.05,Z,6.03,.22,6.03,ink);
+  for(let j=0;j<60;j++){
+   const a=j*Math.PI/30,u=Math.sin(a),v=Math.cos(a);
+   box(X+u*1.88,.18,Z+v*1.88,.236,.13,1.93,j%2?'#845a46':'#724332',a);
+   box(X+u*2.88,.26,Z+v*2.88,.306,.17,.26,iron,a);
+   orb(X+u*2.88,.36,Z+v*2.88,.067,gold)
+  }
+  for(const j of [2,10,19,26,38,53])lantern(X+3.04*Math.sin(j*Math.PI/30),Z+3.04*Math.cos(j*Math.PI/30),1.27);
+  const a=-.455,s=Math.sin(a),q=Math.cos(a);
+  function P(x,y,z){return [X+q*x+s*z,y,Z-s*x+q*z]}
+  function B(x,y,z,w,h,l,col,t=0){box(...P(x,y,z),w,h,l,col,a,t)}
+  function rod(x,y,z,u,v,w,r,col){beam(...P(x,y,z),...P(u,v,w),r,col)}
+  function ball(x,y,z,r,col){orb(...P(x,y,z),r,col)}
+  B(0,.35,0,1.82,.22,5.59,ink);
+  for(const d of [-1,1]){
+   B(d*1.21,.56,1.79,.4,.78,.42,slate);
+   ball(d*1.21,1.23,1.79,.28,bone);
+   B(d*1.21,.99,1.79,.22,.33,.2,slate);
+   for(const k of [-1,1])B(d*1.21+k*.18,1.15,1.76,.14,.53,.12,slate,k*.45)
+  }
+  for(let j=0;j<11;j++)B(0,.13,3+j*.31,1,.15,.15,wood);
+  for(const d of [-1,1]){
+   B(d*.34,.24,4.58,.075,.08,3.53,slate);
+   B(d*.76,.94,0,.11,.14,4.67,gold);
+   for(let j=-1;j<=2;j++){
+    const z=j*.91-.21;
+    rod(d*.57,.76,z,d*.84,.76,z,.81,ink);
+    rod(d*.85,.76,z,d*.91,.76,z,.63,gold);
+    rod(d*.92,.76,z,d*.94,.76,z,.48,teal)
+   }
+   rod(d*.96,.67,-1.23,d*.96,.67,1.73,.09,gold);
+  }
+  B(0,1.08,0,1.96,.25,4.52,iron);
+  rod(0,1.91,-1.35,0,1.91,1.68,1.59,teal);
+  for(let i=0;i<6;i++)rod(0,1.91,-1.24+i*.57,0,1.91,-1.14+i*.57,1.69,i%2?gold:ink);
+  B(0,2.11,-1.58,1.88,2.04,1.46,iron);
+  for(const d of [-1,1]){
+   B(d*.96,2.47,-1.58,.055,.82,.96,green);B(d,2.47,-1.58,.09,.9,.085,ink);
+   B(d*.51,2.73,-.84,.58,.74,.05,green);
+   B(d*.57,3.39,-1.58,1.41,.13,1.89,teal,-d*.54);
+   B(d*.96,1.44,-1.91,.065,1.22,.46,red);
+   for(const z of [-2.4,-.78])rod(d*1.04,2.78,z,d*1.04,3.63,z,.06,gold)
+  }
+  rod(0,2.37,1.01,0,3.51,1.01,.42,ink);
+  for(const y of [2.78,3.34,3.55])rod(0,y,1.01,0,y+.11,1.01,.59,gold);
+  // Totenkopf mit leuchtenden Augen, Zähnen und Schienenräumer.
+  part('ball',...P(0,2.08,1.89),1.85,1.56,1.09,bone,a);
+  B(0,1.41,2.08,1.39,.95,.53,ink);B(0,1.29,2.38,1.11,.58,.08,green);
+  for(const d of [-1,1]){
+   ball(d*.39,2.12,2.34,.61,ink);ball(d*.39,2.11,2.51,.39,green);
+   shine(...P(d*.39,2.11,2.7),1.04,0x93ff12);
+   B(d*.39,2.43,2.48,.76,.16,.13,bone,d*.3);
+   ball(d*.75,1.42,2.04,.22,amber);
+   B(d*.71,1.49,2.19,.17,.86,.23,bone)
+  }
+  ball(0,1.89,2.47,.24,ink);
+  for(let j=-3;j<=3;j++){
+   B(j*.158,1.66,2.44,.125,.23+(j%2===0?.12:0),.16,bone);
+   rod(j*.226,1,2.36,j*.32,.41,2.81,.099,slate)
+  }
+  for(const d of [-1,1]){
+   for(let n=0;n<3;n++)B(d*.92,1.84-n*.24,-1.44,.05,.085,.39,gold);
+   rod(d*.95,1.31,-.7,d*.95,1.31,1.56,.061,gold);
+   ball(d*.76,1.47,2.19,.17,amber)
+  }
+  B(0,.4,2.82,2.17,.12,.1,gold);shine(...P(0,1.21,2.53),1.47,0x91ff12);
+  for(let j=0;j<32;j++){
+   shine(0,0,0,1,0xb7bdca);
+   const sprite=lights.children.at(-1);sprite.material.blending=T.NormalBlending;sprite.material.opacity=.39;locomotiveSmoke.push(sprite)
+  }
+ }
+ function railMotion(){
+  for(const [i,fog] of yardMist.entries()){
+   const t=clock*.18+i;
+   fog.position.set((i%9-4)*2.48+Math.sin(t),.67+.29*Math.sin(t*.6),i<9?-7.4:7.46);
+   fog.scale.set(6,2.1+.5*Math.cos(t),1)
+  }
+  for(const [j,puff] of locomotiveSmoke.entries()){
+   const t=(clock*.245+j/32)%1;
+   puff.position.set(6.05+t*3.48+Math.sin(j*19)*t*.65,3.66+3.71*t,3.35-.84*t+Math.cos(j*11)*t*.41);
+   puff.scale.setScalar((.66+t*2.48)*(1-t**6))
+  }
+ }
+ const watchPosts=[[-9.2,-4.65],[9.2,-4.65],[-1.42,9.12]];
+ const searchlights=watchPosts.map(()=>{
+  const cone=new T.Mesh(new T.ConeGeometry(1,1,24,1,true),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+   vertexShader:`varying float v;void main(){v=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying float v;void main(){gl_FragColor=vec4(1.,.79,.42,.18*v+.025);}`
+  }));
+  const pool=new T.Mesh(new T.PlaneGeometry(3.2,3.2),new T.MeshBasicMaterial({map:halo,color:0xffc15a,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;scene.add(pool,cone);return {cone,pool}
+ });
+ function barracks(){
+  const ink='#212131',steel='#505363',sand='#b58a54',olive='#686536',wood='#654933',cement='#85796e',rim='#b2a08a',lamp='!#fff2b0';
+  box(0,-.69,0,26,1.22,21,'#19212b');
+  box(0,-.23,0,20.7,.39,17.96,'#3f412c');
+  function pine(x,z,h){
+   post(x,h*.24,z,.19,h*.53,.19,wood);
+   for(let j=0;j<3;j++)peak(x,h*(.42+j*.23),z,h*(.59-j*.112),h*.63,h*(.59-j*.112),['#142831','#20393b','#2d4640'][j])
+  }
+  for(let i=0;i<88;i++){
+   const x=rand()*28-14,z=rand()*24-12;
+   if(Math.abs(x)>10.68||z< -8.6||z>10.2)pine(x,z,1.76+rand()*2.2)
+  }
+  for(const d of [-1,1]){
+   for(let j=0;j<12;j++)pine(d*(1.9+j*.96),-8.6-rand(),1.72+rand()*2.21);
+   for(let j=0;j<8;j++)pine(d*(3.25+j*1.1),9.74+rand(),1.1+rand()*1.41)
+  }
+  function wall(x,z,X,Z){
+   const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz),a=Math.atan2(-dz,dx);
+   for(const h of [.14,.44])box((x+X)/2,h,(z+Z)/2,len,.28,.26,wood,a);
+   for(let i=0;i<=Math.ceil(len);i++){
+    const t=i/Math.ceil(len);box(x+t*dx,.36,z+t*dz,.17,.84,.39,ink,a)
+   }
+   for(let t=0;t<len;t+=.27)part('coil',x+t*dx/len,.79,z+t*dz/len,.44,.44,.44,steel,a+1.12)
+  }
+  for(const d of [-1,1]){
+   wall(d*.96,-7.41,d*8.46,-7.41);wall(d*8.46,-7.41,d*9.88,-5.7);
+   wall(d*9.88,-5.7,d*9.88,5.2);wall(d*9.88,5.2,d*8.73,5.59);
+   wall(d*6.79,7.63,d*3.92,8.48);wall(d*3.92,8.48,0,8.48)
+  }
+  function bags(x,z,a,n){
+   for(let j=0;j<2;j++)for(let i=0;i<n-j;i++){
+    const u=(i-(n-j-1)/2)*.49;
+    part('ball',x+u*Math.cos(a),.13+j*.2,z-u*Math.sin(a),.59,.28,.34,(i+j)%2?sand:'#967448',a)
+   }
+  }
+  for(const [x,z] of watchPosts){
+   for(const d of [-1,1])for(const k of [-1,1]){
+    beam(x+d*.65,0,z+k*.65,x+d*.42,2.4,z+k*.42,.116,wood);
+    for(let i=0;i<2;i++){
+     const w=.63-i*.1;
+     beam(x+d*w,.1+i*1.1,z+k*w,x-d*(w-.11),1.2+i*1.1,z+k*(w-.11),.086,wood);
+     beam(x+d*w,.1+i*1.1,z+k*w,x+d*(w-.11),1.2+i*1.1,z-k*(w-.11),.086,wood)
+    }
+   }
+   box(x,2.38,z,1.48,.13,1.46,ink);box(x,2.76,z,1.08,.77,1.03,wood);
+   for(const d of [-1,0,1]){
+    box(x+d*.31,2.85,z+.527,.25,.32,.034,amber);
+    for(const k of [-1,1])box(x+k*.55,2.85,z+d*.31,.034,.32,.25,amber)
+   }
+   for(const d of [-1,1])box(x+d*.33,3.31,z,.78,.105,1.29,steel,0,-d*.41);
+   for(const h of [2.52,2.79])box(x,h,z+.7,1.43,.05,.05,wood);
+   for(const d of [-1,0,1])post(x+d*.65,2.61,z+.7,.062,.5,.062,wood)
+  }
+  function crate(x,z){
+   box(x,.26,z,.59,.51,.51,'#4e5238');
+   for(const d of [-1,1])box(x+d*.217,.26,z,.066,.54,.56,sand)
+  }
+  function tent(x,z,w,l){
+   box(x,.38,z,w,.73,l,olive);
+   for(const k of [-1,1]){
+    box(x+k*w*.25,.99,z,w*.67,.073,l+.18,'#807441',0,-k*.63);
+    for(const d of [-1,1])beam(x+k*w*.51,.6,z+d*l*.49,x+k*w*.65,.015,z+d*l*.6,.024,sand);
+    beam(x,1.35,z+l*.505,x+k*w*.53,.64,z+l*.505,.059,wood);
+    box(x+k*w*.37,.52,z+l*.51,w*.21,1,.045,'#94864a',0,k*.22)
+   }
+   box(x,.47,z+l*.504,w*.53,.92,.032,ink);
+   box(x,.42,z+l*.51,w*.29,.83,.03,'!#c78633');
+   lantern(x-.45,z+l*.5+.15,.66)
+  }
+  tent(-7.71,.32,1.85,1.91);tent(7.7,.41,1.84,1.88);
+  tent(-4.5,-6.27,1.82,1.21);tent(3.6,6.4,1.92,1.26);
+  for(const [x,z] of [[-8.86,1.73],[8.94,1.25],[-6,-6.46],[-5.37,6.5],[5,7.25],[-2.42,-.8],[2.46,.11]])crate(x,z);
+  for(const k of [-1,1]){
+   const x=k*4.86+.68,z=-k*6.25;
+   for(const d of [-1,1]){
+    box(x,.33,z+d*.56,2.28,.6,.36,ink);
+    for(let j=-2;j<=2;j++){
+     beam(x+j*.42,.32,z+d*.69,x+j*.42,.32,z+d*.78,.35,olive);
+     orb(x+j*.42,.32,z+d*.79,.105,ink)
+    }
+   }
+   box(x,.68,z,2.18,.34,1.34,olive);post(x,1,z,1.18,.41,1.12,'#858049');
+   post(x+.19,1.25,z,.49,.079,.52,ink);
+   beam(x,1,z,x-k*1.94,1.19,z+.34,.122,olive);beam(x-k*1.78,1.17,z+.31,x-k*2.03,1.2,z+.36,.18,ink)
+  }
+  // Schranken neben den drei Zufahrten.
+  for(const [x,z,a] of [[0,-5.93,0],[-6.78,4.78,-.76],[6.78,4.78,.76]]){
+   for(const d of [-1,1]){
+    const X=x+d*.97*Math.cos(a),Z=z-d*.97*Math.sin(a);
+    box(X,.35,Z,.61,.74,.58,cement,a);
+    box(X,.77,Z,.49,.15,.46,rim,a);
+    lantern(X,Z,1.13);
+    bags(X+d*.32*Math.cos(a),Z-d*.32*Math.sin(a),a,2)
+   }
+   for(let i=-5;i<=5;i++)box(x+i*.137*Math.cos(a),.49,z-i*.137*Math.sin(a),.138,.105,.093,i%2?'#cc3533':bone,a)
+  }
+  for(const d of [-1,1]){
+   bags(d*1.89,1.72,d*.31,3);bags(d*6.99,-2.16,d*1.29,4);
+   for(const [x,z] of [[8.9,3.22],[7.49,-5.9],[2.57,7.55]]){
+    for(const k of [-1,1])box(x*d,.48,z,.155,1.35,.17,ink,0,k*.78);
+    beam(x*d,.09,z-.63,x*d,.85,z+.6,.16,steel)
+   }
+  }
+  for(const d of [-1,1]){
+   for(let j=0;j<10;j++){
+    const a=j*.152+.05,x=d*6.63*Math.sin(a),z=-.35-5.22*Math.cos(a);
+    const X=d*6.63*Math.sin(a+.152),Z=-.35-5.22*Math.cos(a+.152);
+    if(j<2||j===3||j===4||j===8)continue;
+    for(let n=0;n<3;n++){
+     const t=n/3;
+     part('ball',x+t*(X-x),.14,z+t*(Z-z),.52,.27,.32,sand,-d*a)
+    }
+   }
+   for(let j=0;j<4;j++)box(d*(1.26+j*.24),1.96,.29,.12,.11,.73,ink,0,-.17*d);
+   for(const [x,z] of [[8.79,-2],[6.79,6.56],[2.28,-6.8]]){
+    for(let n=0;n<3;n++)part('stone',d*x+rand()*.63,.14,z+rand()*.59,.58,.47,.47,steel,rand()*3)
+   }
+  }
+  // Abgeschrägte Betonpanzerung, Sehschlitze und gepanzerte Doppeltür.
+  const bunkerZ=-.32;
+  part('fort',0,.91,bunkerZ,5.38,1.9,4.37,'#5d5c58');
+  part('fort',0,1.91,bunkerZ,4.56,.23,3.59,cement);
+  post(0,2.11,-.61,2.02,.29,2.02,ink);
+  post(0,2.51,-.61,1.67,.67,1.67,'!#92df24');
+  for(let j=0;j<14;j++){
+   const a=j*Math.PI/7;
+   box(.836*Math.sin(a),2.52,-.61+.836*Math.cos(a),.087,.66,.095,steel,a)
+  }
+  post(0,2.91,-.61,1.91,.24,1.91,steel);
+  post(0,3.07,-.61,1.51,.112,1.51,'#3b3e40');
+  post(0,3.16,-.61,.64,.084,.64,cement);
+  shine(0,2.47,.21,2.3,0x71ed19);
+  for(const d of [-1,1]){
+   const a=d*.78;
+   for(let j=-1;j<=1;j++){
+    const X=1.77*d+j*.257,Z=1.03-d*j*.257;
+    box(X,.96,Z,.37,.67,.23,ink,a);
+    box(X+d*.093,.96,Z+.094,.251,.43,.037,green,a)
+   }
+   for(let j=0;j<3;j++){
+    box(d*.97,.31+j*.53,1.91,.32,.022,.03,ink);
+    box(d*(1.12+.32*j),1.98,1.12-j*.21,.27,.092,.17,rim,d*.58)
+   }
+   box(d*.96,.88,1.67,.32,1.81,.46,cement);
+   box(d*.96,.85,1.92,.1,.76,.04,green);
+   box(d*.389,.81,1.82,.744,1.57,.14,'#413e34');
+   for(let j=0;j<4;j++)orb(d*.62,.26+j*.396,1.918,.079,rim);
+   beam(d*.99,1.69,1.72,d*.69,2.03,1.72,.34,cement);
+   box(d*1.28,2.14,-.24,.62,.34,.58,olive);
+   for(let n=0;n<3;n++)box(d*1.28,2.11+n*.071,.058,.42,.03,.044,ink)
+  }
+  box(0,1.97,1.67,1.56,.31,.44,cement);
+  part('ball',0,1.09,1.97,1,.93,.34,bone);
+  for(const d of [-1,1])box(d*.209,1.11,2.131,.29,.198,.064,ink,0,d*.31);
+  orb(0,.91,2.137,.13,ink);
+  for(let n=-2;n<=2;n++)box(n*.112,.721,2.063,.09,.26,.119,bone);
+  box(0,.039,2.28,1.59,.076,.49,ink);
+  for(let j=-3;j<=3;j++)box(j*.207,.09,2.28,.107,.04,.5,'#f6b931',.36);
+  for(let n=0;n<8;n++){
+   const a=n*Math.PI/4;orb(.74*Math.sin(a),3.14,-.61+.74*Math.cos(a),.089,ink)
+  }
+  for(const d of [-1,1])beam(1.34+d*.18,2,-.91,1.34,3.84,-.91,.055,ink);
+  post(1.34,3.6,-.91,.047,1.78,.047,steel);orb(1.34,4.51,-.91,.096,'!#ff5340');
+  for(let j=0;j<4;j++)box(1.34,2.67+j*.35,-.91,.43-j*.054,.048,.048,steel);
+  post(-1.35,2.34,-.88,.085,.69,.085,ink);
+  part('ball',-1.35,2.77,-.88,.27,1.02,1.02,steel,.47,-.51);
+  beam(-1.35,2.77,-.88,-1.88,3.13,-.58,.045,ink)
+ }
+ function patrol(){
+  watchPosts.forEach(([x,z],i)=>{
+   const a=Math.sin(clock*.53+i*2.45),X=i===2?3.7+a*2.64:x*.47,Z=i===2?6.48:-1.26+a*2.26;
+   const target=new T.Vector3(X,.035,Z),source=new T.Vector3(x,2.88,z);
+   const v=source.clone().sub(target),dir=v.clone().normalize();
+   source.addScaledVector(dir,-.86);
+   const {pool,cone}=searchlights[i];
+   cone.position.lerpVectors(target,source,.5);cone.scale.set(1.16,source.distanceTo(target),1.16);
+   cone.quaternion.setFromUnitVectors(up,dir);pool.position.copy(target);
+   beam(x,2.88,z,source.x,source.y,source.z,.5,dark);
+   const end=source.clone().addScaledVector(dir,-.062);
+   beam(source.x,source.y,source.z,end.x,end.y,end.z,.42,'!#fff2af')
+  })
+ }
+ const dust=[];
+ function quarry(){
+  const wood='#804127',iron='#352734',gold='#efa028',rock=['#633039','#893b2d','#ad5130','#d47338','#f5a751'];
+  // Gestufte Felskanten und tiefer, durchgehender Talboden
+  box(0,-4,0,6,.4,13,'#41202a');
+  function cliff(x,z,h,w){
+   for(let i=0;i<5;i++){
+    const r=w*(1.15-.06*i+rand()*.1);
+    part('fort',x,h-(4-i)*.37-.2,z,r,.46,r,rock[i],rand()*.6)
+   }
+  }
+  for(const [x,z] of tiles){
+   if(quarryGap(x,z))continue;
+   box(x,-1.92,z,1,3.8,1,'#6c322b');
+   if(Math.abs(x)<=3){
+    for(let i=0;i<3;i++){
+     const a=x-Math.sign(x)*.41,b=z+i*.34-.34;
+     cliff(a,b,-.07,.59);cliff(a,b,-1.94,.83)
+    }
+   }
+   if(quarryBlocked(x,z)&&!(x<=-6&&z>=4)){
+    cliff(x,z,z===-6&&x>3?.45:rand()*.39,1.08)
+   }
+   if(!walls.has(key(x,z))){
+    for(let i=0;i<4;i++)part('stone',x+rand()-.5,.015,z+rand()-.5,.14*rand(),.08,.12,rock[i],rand()*3);
+    if(rand()<.18)for(let k=-2;k<=2;k++)peak(x+.3+k*.045,.1,z+.3,.075,.22+rand()*.2,.08,'#9b8a36',0,-k*.35)
+   }
+  }
+  for(let i=-10;i<=10;i++)for(const d of [-1,1]){
+   cliff(i,d*7.33,d<0?.45+rand()*1.25:rand()*.5,1.66);
+   if(d<0)cliff(i,-8.5,1+rand()*1.7,2);
+   if(Math.abs(i)<8&&!(d===1&&[-4,0,5].includes(i)))cliff(d*9.24,i,rand()*.9,1.52)
+  }
+  for(let i=0;i<26;i++){
+   shine(rand()*2-1,-1.5,i*.5-6,3,0xffac66);
+   const p=lights.children.at(-1);p.material.opacity=.14;dust.push(p)
+  }
+  for(const z of [-4,0,4]){
+   for(const d of [-1,1]){
+    const b=z+d*.44;
+    box(0,-.15,b,3.7,.24,.14,wood);
+    for(let i=-1;i<=1;i++){
+     const x=i*1.43;
+     post(x,-1.7,b,.16,4.1,.16,wood);
+     post(x,.27,b,.18,.09,.18,iron);
+     if(i<1){
+      for(const s of [-1,1])beam(x,-1+s*.87,b,x+1.43,-1-s*.87,b,.13,wood);
+      beam(x,.24,b,x+1.43,.24,b,.045,'#efbc7d')
+     }else lantern(x,b,.49)
+    }
+   }
+   for(let i=-8;i<=8;i++)box(i*.208,0,z,.195,.11,1.04+rand()*.1,['#ae5d31','#da904d','#e4a462'][Math.floor(rand()*3)],rand()*.06)
+  }
+  // Schädelportal mit leuchtenden Augen und Stollenschienen
+  const cx=-6.43;
+  for(let i=0;i<18;i++)cliff(-8+rand()*2.9,-2.75+rand()*1.7,.72+rand()*1.29,1.53);
+  part('stone',cx,2,-1.05,3.42,3.45,2.77,'#dfad72');
+  part('stone',cx,2.75,-.72,2.84,1.92,2.21,'#ffd895');
+  part('ball',cx,.55,.13,1.97,1.98,.8,'#21152a');
+  for(const d of [-1,1]){
+   const x=cx+d*.69;
+   part('stone',x,2.32,.19,1.21,1.19,.67,iron,0,d*.28);
+   part('stone',x,2.32,.48,.84,.64,.19,green,0,d*.28);
+   shine(x,2.35,.61,1.95,0x82ff13);
+   part('stone',x,2.84,.39,1.39,.38,.48,bone,0,d*.32);
+   part('stone',cx+d*1.09,1.38,.05,.79,1.14,.91,'#efbd82');
+   box(cx+d*.95,.68,.49,.24,1.36,.26,wood);
+   lantern(cx+d*1.16,.68,.94);
+   for(let i=0;i<3;i++)box(cx+d*(.16+i*.32),1.44,.52,.28,.39+i*.05,.29,bone);
+   post(cx+d*1.59,1.36,-.65,.085,2.72,.085,iron);
+   box(cx+d*1.59,1.98,-.61,.54,1.13,.08,'#892699');
+   box(cx+d*1.59,2,-.55,.28,.28,.08,amber,0,.78)
+  }
+  peak(cx,1.94,.54,.49,.55,.31,iron);
+  for(let i=0;i<6;i++)box(cx,.04,.5+i*.18,.95,.08,.105,wood);
+  for(let d of [-1,1])box(cx+d*.31,.1,.96,.06,.09,1.17,iron);
+  // Lorenbahn
+  for(let i=0;i<17;i++)box(-8.45+i*.19,.04,5,.11,.08,.94,wood);
+  for(let d of [-1,1])box(-7,.11,5+d*.3,3.3,.09,.08,iron);
+  for(let x of [-8,-7,-6]){
+   box(x,.49,5,.85,.53,.73,'#754243');
+   box(x,.74,5,.93,.1,.8,iron);
+   for(let i=0;i<6;i++)part('stone',x+rand()*.58-.29,.84,4.8+rand()*.4,.39,.42,.4,i%3?slate:gold);
+   for(let d of [-1,1])beam(x+d*.29,.24,4.6,x+d*.29,.24,5.4,.31,iron)
+  }
+  // Kettenbagger und Förderanlage
+  for(let i=-8;i<=-5;i++)cliff(i,-5,1.16,1.42);
+  for(let z of [-5.46,-4.58])box(-7,1.48,z,2,.56,.45,iron);
+  box(-7,1.89,-5,2,.48,1.34,gold);
+  box(-7.35,2.45,-5,.86,.84,1.2,gold);
+  box(-7.35,2.55,-5,.89,.53,1.23,'#284254');
+  box(-7.35,2.91,-5,.99,.14,1.34,gold);
+  for(let i=0;i<6;i++)box(-6.9+i*.13,1.91,-4.31,.06,.28,.03,iron);
+  beam(-6.63,1.91,-5,-5.7,3.48,-5,.36,gold);
+  beam(-5.7,3.48,-5,-4.66,1.38,-5,.29,gold);
+  beam(-6.55,2.31,-4.8,-5.4,2.91,-4.8,.1,iron);
+  box(-4.8,1.34,-5,.78,.62,.85,iron,0,-.42);
+  for(let i=0;i<23;i++){
+   const x=4+i*.2,h=.84+i*.065;
+   box(x,h,-6,.19,.16,.82,iron,0,.31);
+   if(i%4===0)box(x,h/2,-6,.12,h,.65,wood);
+   if(i%3===0)part('stone',x,h+.19,-6,.41,.42,.39,slate)
+  }
+  for(let z of [-3,3]){
+   for(let x of [5,6,7,8])cliff(x,z,.49+rand()*.36,1.05);
+   post(7,.94,z,.36,1.86,.36,wood);
+   beam(7,1.58,z,5.52,2.14,z,.18,gold);
+   beam(7,.8,z,6.1,1.89,z,.13,wood);
+   beam(5.55,2.12,z,5.55,1.28,z,.04,iron);
+   box(5.55,1.18,z,.54,.46,.5,wood)
+  }
+ }
+ function quarryMotion(){
+  dust.forEach((p,i)=>{p.position.y=-1.52+.49*Math.sin(clock*.58+i);p.position.x=.86*Math.cos(clock*.37+i*7)})
+ }
  function rebuild(){
   clear(scenery);lights.clear();seed=749+mission;texture.needsUpdate=true;
   water.visible=mission===3;meadow.visible=!water.visible&&mission!==1;
   chemicalScene.visible=mission===6;fumes.length=0;
-  scene.background=mission===6?new T.Color('#21182d'):mission===5?sunset:mission===2?storm:null;
+  locomotiveSmoke.length=0;yardMist.length=0;
+  for(const {pool,cone} of searchlights)pool.visible=cone.visible=mission===8;
+  dust.length=0;
+  scene.background=mission===9?new T.Color('#803e2c'):mission===8?new T.Color('#101827'):mission===7?dusk:mission===6?new T.Color('#21182d'):mission===5?sunset:mission===2?storm:null;
   clinicEffects.length=0;
   lawn.material.alphaTest=.5;lawn.material.needsUpdate=true;
+  if(mission===9){quarry();commit();return}
+  if(mission===8){barracks();commit();return}
+  if(mission===7){railway();commit();return}
   if(mission===6){chemicalPlant();commit();return}
   if(mission===5){townHall();commit();return}
   if(mission===4){oldTown();commit();return}
@@ -1330,6 +1847,9 @@ function createWorld(){
   for(let i=0;i<2;i++)for(const mesh of Object.values(wards[i]))mesh.visible=mission===1&&(i?B<.02:A>-.02);
   const rimVisible=[A>-.12,B>-.15,B<.15,A<-.12||Math.abs(B)<.13];
   for(let i=0;i<4;i++)for(const mesh of Object.values(townRim[i]))mesh.visible=mission===4&&rimVisible[i];
+  if(mission===9)quarryMotion();
+  if(mission===8)patrol();
+  if(mission===7)railMotion();
   if(mission===6)chemicalMotion();
   if(mission===5)hallMotion();
   if(mission===4)townMotion();

@@ -72,23 +72,27 @@ const skillImages=[
 function skillArt(branch,index){
  return '<img class="skillArt" src="icons/'+skillImages[branch][index]+'.png" alt="">'
 }
+const masteryBonus=[[0,12,25,40],[0,8,16,25],[0,12,25,40]];
+function masterySkill(i){
+ return ['Meisterwerk','Schaden beider Türme',masteryBonus[i].slice(1).map(n=>'+'+n+' %')]
+}
 const skills=[
  [['Doppelschuss','Nägel treffen ein zweites Ziel', ['jeder 3. Schuss','jeder 2. Schuss','jeder Schuss']],
   ['Harpune','Harpunenturm',['freischalten','+0,3 Reichweite','+0,6 Reichweite']],
-  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  masterySkill(0),
   ['Fließband','Schrott je 5 s',['9','10','12']],
   ['Schnellbau','Bauzeit vor Ort',['4 s','3,25 s','2,5 s']],
   ['Sperrfeuer','Nachladezeit beider Türme',['−8 %','−16 %','−25 %']],
   ['Serienbau','Schrott für Turmaufwertungen',['−10 %','−20 %','−30 %']]],
  [['Zäher Schleim','Giftbremse',['2 s','2,5 s','3 s']],
   ['Seuchenmörser','Mörser',['freischalten','+0,2 Explosionsradius','+0,4 Explosionsradius']],
-  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  masterySkill(1),
   ['Knochenmühle','Knochen je 5 s',['4','5','6']],
   ['Grabritter','Schaden der Grabwache',['+30 %','+65 %','+100 %']],
   ['Nekrose','Mörser bremst für',['0,7 s','1,4 s','2 s']]],
  [['Überspannung','Tesla-Spule',['4 Ziele','5 Ziele','6 Ziele']],
   ['Kettenblitz','Kettenblitzturm',['freischalten','7 Ziele','8 Ziele']],
-  ['Meisterwerk','Schaden beider Türme',['+8 %','+16 %','+25 %']],
+  masterySkill(2),
   ['Dynamo','Kapazität je Generator',['5','6','7']],
   ['Fernleitung','Reichweite beider Türme',['+0,2','+0,4','+0,6']],
   ['Überladung','Blitzschaden gegen Fahrzeuge',['+15 %','+30 %','+50 %']]]
@@ -138,7 +142,7 @@ function costLabel(i){
 function towerRange(g){return reach(g.i)+(g.tier||0)*.2}
 function damage(g,tier=g.tier||0){
  const lab=g.i>=7?g.i-7:g.i;
- return Math.round(types[g.i][6]*(1+.3*tier)*(g.unit?1:[1,1.08,1.16,1.25][rank(lab,2)]))
+ return Math.round(types[g.i][6]*(1+.3*tier)*(g.unit?1:1+masteryBonus[lab][rank(lab,2)]/100))
 }
 function xpLimit(g){
  return (g.i===catcher?[2,4,6]:[12,24,40])[g.tier]
@@ -330,7 +334,7 @@ $('houses').innerHTML=[...labs,'Gefängnis'].map((name,j)=>{
 updateResearchBadges();
 $('bank').innerHTML=brainIcon()+' '+data.brains;
 $('resume').textContent=done?(hp?(nextStage()!==null?'Nächste Mission starten':'Kampagne abgeschlossen'):'Mission wiederholen'):wave||guns.length?'Zurück zum Gefecht':'Zum Gefecht';
-$('warning').textContent=storageError?'Lokales Speichern nicht verfügbar.':'Brains gibt es im Gefängnis und für besiegte Bosse (+10). Die Stadt pausiert das Gefecht.';
+$('warning').textContent=storageError?'Lokales Speichern nicht verfügbar.':'Brains gibt es für den ersten Sieg jeder Mission, für Bosse (+10) und im Gefängnis. Die Stadt pausiert das Gefecht.';
 $('research').className=i>=0?'active':'';
 $('levels').className=i<0?'active':'';
 let nodes=$('nodes');nodes.scrollTop=0;
@@ -342,7 +346,7 @@ nodes.innerHTML=missions.map(([n,t,d],j)=>{
 const won=data.won.includes(j);
 const state=won?'✓ Erneut spielen':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':!unlocked(j)?'Referenz spielen':'Starten';
 const number=String(j+1).padStart(2,'0');
-return '<button class="missionCard '+(!won?'available':'')+'" onclick="launch('+j+')"><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen</small></button>'}).join('');
+return '<button class="missionCard '+(!won?'available':'')+'" onclick="launch('+j+')"><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen'+(won?'':' · +'+firstWinBrains[j]+' Brains')+'</small></button>'}).join('');
 if(!done)nodes.querySelector('.available')?.scrollIntoView({block:'nearest'});return}
 $('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
 const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
@@ -450,7 +454,17 @@ function blockedGround(x,y){
  if(mission===3)return !dry(x,y);
  return mission===0&&Math.abs(x)<=1&&y>=-1&&y<=0
 }
+const tickMs=20;
+let carryMs=0;
+function advanceTime(ms){
+ carryMs+=ms;
+ while(carryMs>=tickMs){
+  carryMs-=tickMs;
+  step(tickMs/1000)
+ }
+}
 function reset(chosen){
+ carryMs=0;
 const next=missions.findIndex((_,j)=>!data.won.includes(j));
 mission=chosen??(next<0?missions.length-1:next);data.mission=mission;resetCamera();
 const hpBox=$('hp').parentElement,hq=mission===11?'Stadtfestung':mission===10?'Funkgruft':mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
@@ -559,7 +573,12 @@ function showTowerStats(){
 function finish(){
  if(done)return;
  done=true;
- if(hp&&!data.won.includes(mission))data.won.push(mission);
+ const firstWin=hp>0&&!data.won.includes(mission);
+ if(firstWin){
+  data.won.push(mission);
+  earned+=firstWinBrains[mission];
+  data.brains+=firstWinBrains[mission]
+ }
  $('reset').disabled=hp>0;
  save();
  $('next').hidden=!hp;
@@ -570,7 +589,7 @@ function finish(){
  $('outcome').src=outcome+'.png';
  $('outcome').alt=hp?'Jubelnde Zombies vor der Gruft':'Ein Bulldozer zerstört die Gruft';
  $('result').textContent=hp&&mission===11&&missions.every((_,i)=>data.won.includes(i))?'Kampagne gewonnen · 12/12':outcome+' · '+missions[mission][0];
- $('score').textContent='Welle '+wave+' / '+total+' · '+earned+' Brains gesammelt';
+ $('score').textContent='Welle '+wave+' / '+total+' · '+earned+' Brains gesammelt'+(firstWin?' · davon '+firstWinBrains[mission]+' für den ersten Sieg':'');
  showTowerStats();
  $('end').showModal();
  $('end').scrollTop=0
@@ -1820,6 +1839,11 @@ if(space||e.key.toLowerCase()==='p'){
  return
 }
 let t=e.key.toLowerCase();if(t==='q'||t==='e')$(t==='q'?'left':'right').click();if(['1','2','3'].includes(t))cards(0,+t-1)};
-let last=performance.now();function frame(now){let dt=Math.min(.1,(now-last)/1000)*speed;last=now;
-while(dt>0){step(Math.min(dt,.02));dt-=.02}render();ui();requestAnimationFrame(frame)}
+let last=performance.now();
+function frame(now){
+ const elapsed=Math.max(0,Math.min(100,now-last));
+ last=now;
+ advanceTime(elapsed*speed);
+ render();ui();requestAnimationFrame(frame)
+}
 reset();city(-1);requestAnimationFrame(frame)

@@ -12,6 +12,9 @@
 /icons/gegner/*
 !/icons/gegner/*.png
 !/kampagne.js
+!/tests/
+/tests/*
+!/tests/kampagne.cjs
 !/spiel.js
 !/arbeiter.png
 !/stadt-recycling.png

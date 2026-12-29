@@ -224,6 +224,15 @@ const enemyBook={
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
+const firstWinBrains=[100,140,160,180,200,220,240,260,280,300,320,350];
+// Multiplikatoren für reguläre Gegner. Die späteren Anpassungen beginnen erst in Welle 15.
+const missionHealth=[1,1.12,1.26,1.41,1.57,1.75,1.96,2.12,2.20,2.44,2.60,2.76];
+function healthScale(w,boss){
+ if(boss)return 1+mission*.16;
+ if(w>=15&&mission===9)return missionHealth[mission]*.87;
+ if(w>=15&&mission===10)return missionHealth[mission]*1.04;
+ return missionHealth[mission]
+}
 const bossWaves={5:'priest',10:'chief',15:'commander',20:'boss'};
 const bossStrength={priest:.5,chief:.65,commander:.8};
 const defenses={
@@ -244,7 +253,8 @@ function enemyStats(k,w){
  }
  let boss=k==='boss',truck=k==='truck'||boss&&mission===11;
  let factor=({fast:.7,shield:1.55,brute:1.65,sapper:.85,basic:1})[k]||1.15;
- let max=Math.round((boss?truck?2500:1100:(32+w*10+w*w*1.35)*(truck?3:factor))*(1+mission*.16));
+ const bossLife=truck?(w===WAVE_COUNT?2750:2500):1100;
+ let max=Math.round((boss?bossLife:(32+w*10+w*w*1.35)*(truck?3:factor))*healthScale(w,boss));
  let attack=(boss?36:k==='brute'?27:truck?25:k==='shield'?14:k==='fast'?6:9)+mission;
  return {kind:k,[k]:true,boss,truck,max,life:max,attack,defense:defenses[k]}
 }
@@ -256,13 +266,17 @@ function planWaves(){
    let track=routes[(index+i)%routes.length];
    return {...enemyStats(k,w),track}
   });
+  if(mission===11&&w===WAVE_COUNT){
+   // Die beiden Flanken eskortieren den Dienstwagen auf der Mittelspur.
+   for(const track of routes.slice(1))group.push({...enemyStats('truck',w),track})
+  }
   if(bossWaves[w])group.push({...enemyStats(bossWaves[w],w),track:routes[(w/5-1)%routes.length]});
   return group
  })
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(mission===11?' · Finale der Kampagne. In Welle 20 kommt der Bürgermeister im gepanzerten Dienstwagen durch Tor 1. Ein Durchbruch kostet fünf Lebenspunkte.':mission===10?' · Halte die Funkgruft. Isolatoren fangen 70 % des Blitzschadens ab. Mutanten regenerieren laufend.':mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(data.won.includes(mission)?'':' · Erster Sieg +'+firstWinBrains[mission]+' Brains')+(mission===11?' · Finale der Kampagne. In Welle 20 kommt der Bürgermeister im gepanzerten Dienstwagen durch Tor 1. Ein Durchbruch kostet fünf Lebenspunkte.':mission===10?' · Halte die Funkgruft. Isolatoren fangen 70 % des Blitzschadens ab. Mutanten regenerieren laufend.':mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{

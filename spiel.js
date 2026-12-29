@@ -880,26 +880,32 @@ function upgradeArrow(g){
  c.lineWidth=3/r;c.lineJoin='round';c.strokeStyle='#082518';c.stroke();
  c.fillStyle='#78ff46';c.fill();c.restore()
 }
+// Gemeinsame PNGs für Übersicht, Torvorschau und Gegnerdetails.
 const portraits=new Map();
 function enemyIcon(kind){
- const key=kind==='boss'&&mission===11?'mayorTruck':kind;
- if(!portraits.has(key)){
-  const icon=document.createElement('canvas');
-  icon.width=icon.height=160;
-  object({...enemyStats(kind,1),portrait:icon.getContext('2d')});
-  portraits.set(key,icon)
+ if(!portraits.has(kind)){
+  const img=new Image();
+  img.src='icons/gegner/'+kind+'.png';
+  portraits.set(kind,img)
  }
- return portraits.get(key)
+ return portraits.get(kind)
+}
+function drawEnemyIcon(ctx,kind,x,y,size){
+ const img=enemyIcon(kind);
+ if(!img.naturalWidth)return;
+ const scale=size/Math.max(img.naturalWidth,img.naturalHeight);
+ const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+ ctx.drawImage(img,x+(size-w)/2,y+(size-h)/2,w,h)
 }
 const enemyHits=[];
 function enemyAt(e){
- if(wait<=0)return;
+ if(wave&&wait<=0)return;
  const rect=cv.getBoundingClientRect();
  const x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
  return enemyHits.find(b=>Math.abs(x-b.cx)<=b.width/2&&Math.abs(y-b.cy)<=b.height/2)
 }
 function showEnemyInfo(hit){
- if(wait<=0||wave!==hit.wave||done)return;
+ if((wave&&wait<=0)||wave!==hit.wave||done)return;
  const {kind,gate}=hit;
  const enemy=wavePlan[wave].find(m=>m.kind===kind&&m.track===routes[gate]);
  if(!enemy)return;
@@ -909,9 +915,7 @@ function showEnemyInfo(hit){
  $('enemyLife').textContent=enemy.max+' LP';
  $('enemyDamage').textContent=enemy.attack;
  $('enemyAbility').textContent=kind==='basic'?'Keine. '+ability:ability;
- const ctx=$('enemyPortrait').getContext('2d');
- ctx.clearRect(0,0,160,160);
- ctx.drawImage(enemyIcon(kind),0,0);
+ $('enemyPortrait').src=enemyIcon(kind).src;
  $('enemyInfo').showModal()
 }
 $('enemyInfoClose').onclick=()=>$('enemyInfo').close();
@@ -1013,7 +1017,7 @@ function drawCountdown(preview,place){
    const size=Math.min(cell,cw-12);
    enemyHits.push({cx,cy,width:cw,height:cell,gate:i,kind,wave});
    c.fillStyle='#20384f';c.fillRect(cx-cw/2+1,cy-cell/2+1,cw-2,cell-2);
-   c.drawImage(enemyIcon(kind),cx-cw/2+1,cy-size/2,size,size);
+   drawEnemyIcon(c,kind,cx-cw/2+1,cy-size/2,size);
    c.font='bold 12px system-ui';c.fillStyle='#fff5df';
    c.fillText(String(amount),cx+size/2,cy+4,cw-size-2)
   });

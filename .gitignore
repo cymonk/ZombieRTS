@@ -8,6 +8,9 @@
 !/icons/bau/
 /icons/bau/*
 !/icons/bau/*.png
+!/icons/gegner/
+/icons/gegner/*
+!/icons/gegner/*.png
 !/kampagne.js
 !/spiel.js
 !/arbeiter.png

@@ -28,6 +28,13 @@
 !/welt.js
 !/arbeiter-glb.js
 !/tuerme-glb.js
+!/zombies-glb.js
+!/zombies.cjs
+!/Zombie-Vorschau.html
+!/Grabwache.glb
+!/Hetzer.glb
+!/Gruftkoloss.glb
+!/Knochenschuetze.glb
 !/boden-textur.js
 !/vendor/
 /vendor/*
@@ -38,3 +45,11 @@
 !/Missionskonzepte/
 /Missionskonzepte/*
 !/Missionskonzepte/[0-9][0-9]-*.png
+
+!/figuren.cjs
+!/gegner.cjs
+!/gegner-glb.js
+!/Gegner-GLB/
+/Gegner-GLB/*
+!/Gegner-GLB/*.glb
+!/Gegner-Vorschau.html

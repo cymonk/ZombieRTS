@@ -2144,9 +2144,87 @@ function createWorld(){
    heights[i]=.02+(bounds.max.y-anchor.y)*modelScale(i);
    towerModels[i]=parts
  }
+ // Ein animiertes Gelenkmodell pro Truppentyp, ein gemeinsamer Zeichenaufruf pro Körperteil.
+ const characters=new Map();
+ async function loadCharacter(id,encoded){
+  const {scene:rig,animations}=await parseModel(encoded);
+  const mixer=new T.AnimationMixer(rig),actions={},parts=[];
+  for(const clip of animations){
+   const action=mixer.clipAction(clip).play();
+   action.paused=true;action.weight=0;
+   actions[clip.name]=action
+  }
+  rig.traverse(node=>{
+   if(!node.isMesh)return;
+   const mesh=new T.InstancedMesh(node.geometry,node.material,tiles.length*2);
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   mesh.count=0;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+   scene.add(mesh);parts.push({node,mesh})
+  });
+  rig.scale.setScalar(({6:.61,10:.53,11:.78,12:.59,fast:.46,runner:.46,brute:.57,regen:.55,priest:.73,chief:.73,commander:.69,boss:.69,truck:.56,limo:.67})[id]??.49);
+  characters.set(id,{rig,mixer,actions,parts,special:animations[6]?.name})
+ }
+ function zombie(u,deathTime=null){
+  const model=characters.get(u.i);
+  if(!model){if(deathTime===null)actor(u);return}
+  const {actions}=model;
+  const elapsed=clock-(u.attackTime??-10);
+  const attacking=elapsed<actions.Attack.getClip().duration;
+  const pose=deathTime!==null?'Death':u.hit>0?'Hit':attacking?'Attack':u.moving?(u.running?'Run':'Walk'):'Idle';
+  const duration=actions[pose].getClip().duration;
+  const time=deathTime??(pose==='Hit'?(.16-u.hit)*duration/.16:attacking?elapsed:(clock+u.homeD*.173)%duration);
+  poseCharacter(model,u,pose,time,attacking?u.attackAngle:u.moving?u.heading??0:u.attackAngle??u.heading??.28)
+ }
+ function enemy(m,death=null,caught=false){
+  const model=characters.get(m.kind==='boss'&&m.truck?'limo':m.kind);
+  if(!model){if(death===null)actor(m);return}
+  const age=m.age||0,hit=age-(m.hitAt??-1),attack=age-(m.lastAttack??-1);
+  const sprint=m.phase==='sprint'||m.runner&&age%4<1||m.roller&&m.d>m.track.length/2;
+  // Match gestures to the simulation clock so pauses freeze them too.
+  let specialTime=null;
+  if(m.frostCD>6.9)specialTime=8-m.frostCD;
+  else if(m.phase==='blessing'||m.phase==='guards')specialTime=(age+1.5-m.signalUntil)*1.1/1.5;
+  else if(m.phase==='shield')specialTime=age%9*1.1/3;
+  else if(m.phase==='sprint')specialTime=age%1;
+  else if(m.runner&&sprint)specialTime=age%4;
+  else if(m.fast&&age<1.1)specialTime=age;
+  else if((m.shield||m.suit||m.mirror)&&hit<.6)specialTime=hit*1.8;
+  else if(m.sapper||m.truck&&!m.boss){
+   const remaining=m.track.length-1-m.d;
+   if(remaining<1)specialTime=(1-remaining)*1.1
+  }else if(age%3<1.1&&(m.jammer||m.roller&&sprint||m.regen&&m.life<m.max||
+   (m.medic||m.officer)&&mobs.some(a=>a!==m&&dist(m,a)<1.6)))specialTime=age%3;
+  let pose=sprint||m.fast?'Run':'Walk',time=age,yaw=m.heading??0;
+  if(death!==null){pose='Death';time=death}
+  else if(caught)pose='Idle';
+  else if(attack<.5){pose=m.basic||m.brute?model.special:'Attack';time=attack*model.actions[pose].getClip().duration/.5;yaw=m.attackAngle}
+  else if(hit<.18){pose='Hit';time=hit}
+  else if(specialTime!==null){pose=model.special;time=Math.max(0,specialTime)}
+  else if(m.blocked){pose='Idle';yaw=m.attackAngle}
+  poseCharacter(model,m,pose,time%model.actions[pose].getClip().duration,yaw)
+ }
+ function poseCharacter(model,u,pose,time,yaw){
+  const {rig,mixer,actions,parts}=model,action=actions[pose];
+  action.time=time;
+  action.weight=1;
+  mixer.update(0);
+  action.weight=0;
+  rig.position.set(u.x,.012,u.y);
+  rig.rotation.y=yaw;
+  rig.updateMatrixWorld(true);
+  for(const {node,mesh} of parts)mesh.setMatrixAt(mesh.count++,node.matrixWorld)
+ }
  async function preload(report){
   if(!T.GLTFLoader)return;
   const jobs=[['Bauarbeiter',loadWorkers]];
+  for(const [key,encoded] of Object.entries(window.zombieGLB||{})){
+   jobs.push([types[key][0],()=>loadCharacter(Number(key),encoded)])
+  }
+  delete window.zombieGLB;
+  for(const [key,encoded] of Object.entries(window.enemyGLB||{})){
+   jobs.push([key==='limo'?'Dienstwagen':enemyBook[key][0],()=>loadCharacter(key,encoded)])
+  }
+  delete window.enemyGLB;
   modelNames.forEach((name,i)=>{
    if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name)])
   });
@@ -2160,7 +2238,7 @@ function createWorld(){
  function drawTowerModel(g){
   const parts=towerModels[g.i];
   if(!parts)return false;
-  const shot=tower(g.i)&&fx.find(f=>f.a===g);
+  const shot=tower(g.i)&&fx.find(f=>f.a===g&&f.kind!=='burst');
   if(shot)aimByTower.set(g,Math.atan2(shot.b.x-g.x,shot.b.y-g.y));
   const rest=g.i===catcher||g.i===7?Math.PI/2:g.i===0?.52:g.i===8?.98:.77;
   const angle=aimByTower.get(g)??rest;
@@ -2307,7 +2385,15 @@ function createWorld(){
    box(gx,.012,gz,.92,.018,.92,boss?'!#ff1238':upcoming?'!#f9b555':'!#e25348')
   }
   for(const parts of towerModels)if(parts)for(const {mesh} of parts)mesh.count=0;
-  for(let g of guns)if(g.unit)actor(g);else building(g);
+  for(const {parts} of characters.values())for(const {mesh} of parts)mesh.count=0;
+  for(let g of guns)if(g.unit)zombie(g);else building(g);
+  for(const f of fx)if(f.kind==='fallen')zombie(f.unit,.72-f.t);
+  for(const m of mobs)enemy(m);
+  for(const f of fx)if(f.kind==='net')enemy(f.b,null,true);else if(f.kind==='defeated')enemy(f.unit,.72-f.t);
+  for(const {parts} of characters.values())for(const {mesh} of parts){
+   mesh.visible=mesh.count>0;
+   if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+  }
   for(const parts of towerModels)if(parts)for(const {mesh} of parts){
    mesh.visible=mesh.count>0;
    if(mesh.visible){
@@ -2315,7 +2401,7 @@ function createWorld(){
     mesh.geometry.attributes.buildHeight.needsUpdate=true
    }
   }
-  for(let m of mobs)actor(m);
+
   workers.forEach(worker);commit();if(meadow.visible)vegetation();renderer.render(scene,camera)
  }
  return {draw,shotOrigin,heights,preload,refreshGround(){texture.needsUpdate=true}}

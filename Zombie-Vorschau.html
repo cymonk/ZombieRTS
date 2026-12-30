@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letzte Ruhe · Zombie-Truppen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#0b1521;font:16px system-ui;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer{padding:14px 4vw;background:#142534;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+strong{font:italic 24px Impact,system-ui;color:#c3fc78;letter-spacing:1px;margin-right:auto}
+button,select,a{font:inherit;color:inherit;text-decoration:none;background:#21394a;border:1px solid #53697a;border-radius:8px;padding:7px 12px;cursor:pointer}
+.active,button:hover,a:hover{color:#10202c;background:#c3fc78}
+main{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse at 50% 65%,#35546a,#162b38 47%,#080f18)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+small{position:absolute;bottom:2%;left:0;right:0;text-align:center;pointer-events:none;color:#bcd3de}
+@media(max-width:700px){header,footer{padding:8px;gap:4px}strong{font-size:18px}button,a,select{font-size:13px;padding:6px}}
+</style>
+<header><strong>LETZTE RUHE</strong><select id="unit" aria-label="Truppe"><option value="6">Grabwache</option><option value="10">Hetzer</option><option value="11">Gruftkoloss</option><option value="12">Knochenschütze</option></select><a id="download" download>GLB speichern</a></header>
+<main><canvas></canvas><small>Ziehen zum Drehen · Mausrad zum Zoomen</small></main>
+<footer><button id="pause">Ⅱ Pause</button></footer>
+<script src="vendor/three.min.js"></script><script src="vendor/GLTFLoader.js"></script><script src="zombies-glb.js"></script>
+<script>
+const T=THREE,canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.outputEncoding=T.sRGBEncoding;
+const camera=new T.PerspectiveCamera(31,1,.05,30),scene=new T.Scene(),loader=new T.GLTFLoader(),timer=new T.Clock();
+scene.add(new T.HemisphereLight(0xfffaff,0x8292bb,1.05));
+for(const [x,y,z,col] of [[4,7,5,0xffe6bc],[-3,4,-3,0x76ceff]]){
+ const lamp=new T.DirectionalLight(col,1.3);lamp.position.set(x,y,z);scene.add(lamp)
+}
+const pedestal=new T.Mesh(new T.CylinderGeometry(1.43,1.49,.14,60),new T.MeshStandardMaterial({color:0x273b4d}));
+pedestal.position.y=-.076;scene.add(pedestal);
+const unit=document.querySelector('#unit'),pause=document.querySelector('#pause'),download=document.querySelector('#download');
+let actor,mixer,action,playing=true,yaw=.25,pitch=.19,zoom=1,clip='Idle',drag;
+function play(name){
+ clip=name;
+ for(const button of document.querySelectorAll('[data-clip]'))button.classList.toggle('active',button.dataset.clip===name);
+ if(!actor)return;
+ action?.stop();action=mixer.clipAction(T.AnimationClip.findByName(actor.animations,name));action.reset().play();mixer.update(0)
+}
+for(const [key,label] of Object.entries({Idle:'Ruhe',Walk:'Gehen',Run:'Rennen',Attack:'Angriff',Hit:'Treffer',Death:'Tod'})){
+ const b=document.createElement('button');b.textContent=label;b.dataset.clip=key;b.onclick=()=>play(key);pause.before(b)
+}
+function select(){
+ const id=unit.value;
+ const bytes=Uint8Array.from(atob(window.zombieGLB[id]),c=>c.charCodeAt(0));
+ loader.parse(bytes.buffer,'',model=>{
+  if(id!==unit.value)return;
+  if(actor){scene.remove(actor.scene);actor.scene.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}})}
+  actor=model;mixer=new T.AnimationMixer(model.scene);action=null;scene.add(model.scene);
+  download.href=model.scene.children[0].name+'.glb';play(clip)
+ })
+}
+unit.onchange=select;select();
+pause.onclick=()=>{playing=!playing;pause.textContent=playing?'Ⅱ Pause':'▶ Weiter'};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.012;pitch=Math.max(.02,Math.min(1.35,drag[3]+(e.clientY-drag[1])*.009))}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.55,Math.min(1.7,zoom*Math.exp(e.deltaY*.001)))};
+function frame(){
+ const dt=timer.getDelta(),w=canvas.clientWidth,h=canvas.clientHeight;
+ if(h&&w){
+  if(camera.aspect!==w/h||Math.round(w*renderer.getPixelRatio())!==canvas.width){
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+  }
+  const r=zoom*Math.max(4.5,4.6/camera.aspect);
+  camera.position.set(r*Math.cos(pitch)*Math.sin(yaw),1+r*Math.sin(pitch),r*Math.cos(pitch)*Math.cos(yaw));
+  camera.lookAt(0,1,0);if(playing)mixer?.update(Math.min(.1,dt));renderer.render(scene,camera)
+ }
+ requestAnimationFrame(frame)
+}
+frame()
+</script>
+</html>

@@ -319,6 +319,8 @@ function advanceUnits(dt){
   u.moving=u.next!=null;
   if(!u.moving)continue;
   const [x,y]=route[u.next],dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);
+  if(d>.001)u.heading=Math.atan2(dx,dy);
+  u.running=returning||u.i===10;
   const step=troops[u.i].speed*dt*(returning?1.5:1);
   if(d<=step){u.x=x;u.y=y;u.node=u.next;u.next=null;u.moving=false}
   else{u.x+=dx*step/d;u.y+=dy*step/d}

@@ -347,6 +347,7 @@ async function preloadMissionPreviews(){
    img.src=path+'.webp'
   });
   await ready;
+  if(img.naturalWidth)countLoadedAsset(img.src);
   loadProgress(45+Math.floor(5*++loaded/missions.length),'Missionsbilder vorbereiten …')
  }))
 }
@@ -2168,9 +2169,9 @@ function frame(now){
 }
 async function startGame(){
  setupConfig();
- loadProgress(35,'Gelände und Symbole vorbereiten …');
+ loadProgress(35,'Gelände und Symbole vorbereiten …','icons');
  const images=[workerSheet,groundSheet,...Object.keys(enemyBook).map(enemyIcon),...document.querySelectorAll('img[src]')];
- for(const path of ['stadt-recycling','Sieg','Niederlage',...skillImages.flat().map(n=>'icons/'+n),...buildArt.map(n=>'icons/bau/'+n)]){
+ for(const path of ['ladescreen','stadt-recycling','Sieg','Niederlage',...skillImages.flat().map(n=>'icons/'+n),...buildArt.map(n=>'icons/bau/'+n)]){
   const img=new Image();
   img.src=path+'.png';
   images.push(img)
@@ -2183,14 +2184,18 @@ async function startGame(){
    img.addEventListener('load',finish,{once:true});
    img.addEventListener('error',finish,{once:true})
   });
-  if(!img.naturalWidth)console.warn('Bild nicht verfügbar',img.src.slice(0,90));
+  if(img.naturalWidth)countLoadedAsset(img.src);
+  else console.warn('Bild nicht verfügbar',img.src.slice(0,90));
   loadProgress(35+Math.floor(10*++loaded/images.length),'Gelände und Symbole vorbereiten …')
  }));
+ loadProgress(45,'Missionsbilder vorbereiten …','maps');
  await preloadMissionPreviews();
- if(world)await world.preload((fraction,name)=>loadProgress(50+Math.floor(45*fraction),name+' vorbereiten …'));
- loadProgress(95,'Stadt aufbauen …');
+ if(world)await world.preload((fraction,name,section)=>loadProgress(50+Math.floor(45*fraction),name+' vorbereiten …',section));
+ loadProgress(95,'Stadt aufbauen …','city');
  reset();render();
- loadProgress(100,'Bereit');
+ loadProgress(100,'Bereit','ready');
+ document.removeEventListener('load',trackLoadedFile,true);
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  loadingScreen.close();
  city(-1);last=performance.now();requestAnimationFrame(frame);
 }

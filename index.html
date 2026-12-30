@@ -2,7 +2,7 @@
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Letzte Ruhe (v1.0.28) · Amtlich unbewohnt</title>
+<title>Letzte Ruhe (v1.0.29) · Amtlich unbewohnt</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10131f;color:#faf4db;font:15px system-ui}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:14px 3%;background:#151928}header{border-bottom:1px solid #394057}strong{font:italic 30px Impact,Franklin Gothic Heavy,sans-serif;font-weight:1000;letter-spacing:-1px;color:#c3fc78;margin-right:auto}b{color:#c3fc78}small{color:#b4bed0;font-size:13px}header span{padding:7px 12px;background:#242a3c;border-radius:7px}main{display:grid;grid-template-columns:1fr 300px;min-height:calc(100dvh - 135px)}section{position:relative;background:radial-gradient(ellipse,#34445b,#171c31 68%,#101521);min-height:440px}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}aside{padding:22px;background:#191e2f;border-left:1px solid #373e56}h2{font-size:22px;margin:6px 0 15px}p{color:#c4cde1;line-height:1.45}button{background:#292f45;border:1px solid #464e66;border-radius:9px;padding:10px 14px;color:inherit;font:inherit;font-weight:bold;cursor:pointer}button:hover{filter:brightness(1.25)}button:disabled{opacity:.5;cursor:default}.card,#go{width:100%;margin:5px 0;text-align:left}.card small{display:block;font-weight:400;margin-top:4px}.card span{float:right}.card{border-left:5px solid var(--c)}.on{background:#374252;outline:2px solid var(--c)}#go{background:#c3fc78;color:#162120;text-align:center;padding:15px}#msg{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#101627df;padding:9px 16px;border-radius:20px;pointer-events:none;width:max-content;max-width:95%}footer{justify-content:center}#info{min-height:44px}dialog{background:#21283b;color:white;border:2px solid #c3fc78;border-radius:16px;text-align:center}dialog::backdrop{background:#08091bbf}@media(max-width:780px){main{display:block}section{min-height:55vh}aside{padding:12px}header{gap:4px}header span{padding:5px}}
 body{background:#09151c}header,footer,aside{background:#101c26}header span{background:#20313b}button{background:#20323e;border-color:#435563}strong,h2,h1{font-family:Impact,system-ui;text-transform:uppercase;letter-spacing:1px}button:hover,.on{border-color:#cdff78}button{padding:7px 10px}.card{margin:3px 0}.card small{font-size:12px}aside{padding:14px}p{margin:8px 0}main{grid-template-columns:1fr 310px}section{background:radial-gradient(ellipse,#36645e 0%,#132638 70%,#09131d)}section:before{content:'';position:absolute;inset:0;background:url(stadt-recycling.png) center/cover;opacity:.11}dialog{background:#10202c;max-width:94vw}#city{width:1120px;padding:0;border:1px solid #61777a;text-align:left}#sky{background:linear-gradient(#07142199,transparent 35%,transparent 62%,#10202c),url(stadt-recycling.png) center/100% 100%;aspect-ratio:16/8;position:relative}#sky h1{margin:0;padding:2% 3%;font-size:clamp(20px,4vw,55px);text-shadow:3px 4px #09111c;color:#d4ff79}#houses{position:absolute;inset:24% 0 5%;display:flex}#houses button{width:33.33%;display:flex;align-items:end;justify-content:center;background:transparent;border:0;padding:0}#houses span{background:#0b1826ef;padding:10px;border:2px solid var(--c);border-radius:8px;color:var(--c)}#houses button:hover,#houses .active{background:linear-gradient(transparent 45%,#daff7033)}#panel{padding:12px 3% 22px}.row button.active,.primary{background:#c3fc78;color:#11212a}#nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}#nodes button{text-align:left;padding:13px;border-left:4px solid var(--c)}#nodes small{display:block;margin:6px 0}#nodes button:disabled{opacity:.68}#nodes .owned{background:#24473e}#bank{margin-left:auto;color:#ffabae}#tabs{gap:4px}#tabs button{flex:1;font-size:13px}#msg{text-align:center}#crew{color:#ffd47f}#warning{color:#ff9797}@media(max-width:680px){#nodes{grid-template-columns:1fr}#houses span{font-size:11px;padding:4px}#city{max-height:92dvh}header,footer{gap:5px;font-size:12px}strong{font-size:22px}}
@@ -199,7 +199,12 @@ html,body,button,dialog,aside,#cards,#nodes,#foes{touch-action:manipulation}
 #loading progress::-webkit-progress-bar{background:#0d1e2b}
 #loading progress::-webkit-progress-value{background:linear-gradient(90deg,#72c961,#d9ff83)}
 #loading progress::-moz-progress-bar{background:#c3fc78}
-#loading output{float:right;color:#cdff78;font-weight:bold}
+#loadStats{display:flex;justify-content:space-between;color:#cdff78;font-weight:800;font-variant-numeric:tabular-nums}
+#loadStatus,#loadJoke{display:block;line-height:1.28;margin-top:5px}
+#loadStatus{font-size:14px;color:#d4e5e9}
+#loadJoke{font-size:clamp(14px,1.15vw,17px);min-height:2.56em;font-weight:700;color:white}
+@media(max-height:520px){#loading article{transform:none;width:min(380px,86vw)}#loading progress{margin:12px 0 6px}}
+@media(max-width:600px) and (min-height:521px){#loading article{transform:translateY(min(21dvh,calc(50dvh - 135px)))}}
 .gear{display:grid;place-items:center;min-width:32px;min-height:32px;padding:5px;color:white}
 .gear svg{width:20px;height:20px}
 #city .gear{position:absolute;right:10px;top:8px;z-index:3;background:#101c26ed}
@@ -228,25 +233,56 @@ html,body,button,dialog,aside,#cards,#nodes,#foes{touch-action:manipulation}
 <dialog id="loading" aria-labelledby="loadTitle">
  <article><h1 id="loadTitle">LETZTE RUHE</h1><small>AMTLICH UNBEWOHNT</small>
  <progress id="loadBar" max="100" value="0" aria-label="Ladefortschritt"></progress>
- <output id="loadPercent">0 %</output><span id="loadStatus">Spiel wird gestartet …</span>
+ <div id="loadStats"><span id="loadMB">0,00 MB geladen</span><output id="loadPercent">0 %</output></div>
+ <span id="loadStatus">Spiel wird gestartet …</span>
+ <span id="loadJoke">Wir zählen die Überlebenden. Das geht schnell.</span>
  <button hidden id="retryLoad" onclick="location.reload()">Erneut versuchen</button></article>
 </dialog>
 <script>
 const loadingScreen=document.getElementById('loading');
 loadingScreen.oncancel=e=>e.preventDefault();
 loadingScreen.showModal();
-function loadProgress(percent,label){
+const loadedAssets=new Set();
+let loadedBytes=0;
+function countLoadedAsset(url){
+ if(!url||url.startsWith('data:')||loadedAssets.has(url)||!loadingScreen.open)return;
+ const path=decodeURIComponent(url.slice(new URL('.',document.baseURI).href.length));
+ const size=performance.getEntriesByName(url,'resource').at(-1)?.decodedBodySize||window.assetBytes?.[path];
+ if(!size)return;
+ loadedAssets.add(url);
+ loadedBytes+=size;
+ document.getElementById('loadMB').textContent=(loadedBytes/1e6).toFixed(2).replace('.',',')+' MB geladen'
+}
+function trackLoadedFile(e){
+ if(e.target instanceof HTMLScriptElement||e.target instanceof HTMLImageElement)countLoadedAsset(e.target.src)
+}
+document.addEventListener('load',trackLoadedFile,true);
+const loadQuips={
+ terrain:'Die Bauarbeiter suchen noch ihre Schaufeln. Und einen Arm.',
+ buildings:'Der TÜV hat die Türme geprüft. Er wird vermisst.',
+ troops:'Die Grabwache stempelt zur Nachtschicht ein.',
+ enemies:'Die Menschen kommen. Wer hat die Tür aufgelassen?',
+ bases:'Zwölf Hauptquartiere, kein einziger Fluchtweg.',
+ icons:'Schrott sortiert. Gehirne bitte ins Kühlfach.',
+ maps:'Das Navi sucht die schönste Strecke zur Gruft.',
+ workers:'Der erste Bauarbeiter ist da. Der Rest von ihm folgt.',
+ city:'Die letzte Ruhe wird wegen Bauarbeiten verschoben.',
+ ready:'Die Gruft ist offen. Guten Appetit!'
+};
+function loadProgress(percent,label,section){
+ if(section)document.getElementById('loadJoke').textContent=loadQuips[section];
  document.getElementById('loadBar').value=percent;
  document.getElementById('loadPercent').textContent=percent+' %';
  document.getElementById('loadStatus').textContent=label
 }
 function loadFailed(error){
+ document.getElementById('loadJoke').textContent='Selbst die Toten brauchen manchmal einen zweiten Versuch.';
  console.error(error);
  document.getElementById('loadStatus').textContent='Spiel konnte nicht starten. ';
  document.getElementById('retryLoad').hidden=false
 }
 </script>
-<header><strong>LETZTE RUHE <small>(v1.0.28)</small></strong><button id="town">Stadt · Skilltree</button><button id="campaign">Missionen</button><span title="Gruft"><img class="resource" src="icons/leben.png" alt="Gruft"><label>Gruft</label> <b id="hp"></b></span><span title="Schrott"><img class="resource" src="icons/schrott.png" alt="Schrott"><b id="cash"></b></span><span title="Knochen"><img class="resource" src="icons/knochen.png" alt="Knochen"><b id="bone"></b></span><span title="Energie"><img class="resource" src="icons/energie.png" alt="Energie"><b id="power"></b></span><span title="Brains"><img class="resource" src="icons/brains.png" alt="Brains"><b id="brains"></b></span><span title="Welle"><svg role="img" aria-label="Welle" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fc7860" d="M3 32L18 17H10V7H35V32H25V24L11 38Z"/></svg><label>Welle</label> <b id="wave"></b></span></header>
+<header><strong>LETZTE RUHE <small>(v1.0.29)</small></strong><button id="town">Stadt · Skilltree</button><button id="campaign">Missionen</button><span title="Gruft"><img class="resource" src="icons/leben.png" alt="Gruft"><label>Gruft</label> <b id="hp"></b></span><span title="Schrott"><img class="resource" src="icons/schrott.png" alt="Schrott"><b id="cash"></b></span><span title="Knochen"><img class="resource" src="icons/knochen.png" alt="Knochen"><b id="bone"></b></span><span title="Energie"><img class="resource" src="icons/energie.png" alt="Energie"><b id="power"></b></span><span title="Brains"><img class="resource" src="icons/brains.png" alt="Brains"><b id="brains"></b></span><span title="Welle"><svg role="img" aria-label="Welle" viewBox="0 0 40 40" stroke="#0a1120" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fc7860" d="M3 32L18 17H10V7H35V32H25V24L11 38Z"/></svg><label>Welle</label> <b id="wave"></b></span></header>
 <main><section><canvas id="world" aria-hidden="true"></canvas><canvas id="map"></canvas>
 <div id="bossHud" hidden>
  <b id="bossName"></b>
@@ -277,7 +313,7 @@ function loadFailed(error){
 <table id="breachReport" hidden><caption>Schaden am Hauptgebäude</caption><thead><tr><th>Gegner</th><th>Anzahl</th><th>Schaden</th></tr></thead><tbody></tbody></table>
 <table id="towerReport" aria-label="Turmstatistik"><thead><tr><th>Turmtyp</th><th>Schaden</th><th>Kills</th></tr></thead><tbody></tbody></table>
 <div id="endActions"><button id="after">Zur Stadt</button> <button id="next" class="primary">Nächste Mission starten</button></div></dialog>
-<dialog id="city"><div id="sky"><h1>Letzte Ruhe <small>(v1.0.28)</small></h1><div id="houses"></div></div>
+<dialog id="city"><div id="sky"><h1>Letzte Ruhe <small>(v1.0.29)</small></h1><div id="houses"></div></div>
 <div id="panel"><div class="row"><button id="research">Skilltree</button><button id="levels">Kampagne</button><button class="fullscreen" hidden></button><b id="bank"></b><button class="primary" id="resume"></button></div><p id="intro"></p><div id="nodes"></div><small id="warning"></small></div></dialog>
 <dialog id="brief"><button id="briefExit" aria-label="Zurück zur Missionsauswahl" title="Zur Missionsauswahl">×</button><small>FEINDKONTAKT</small><h2 id="briefTitle"></h2><p id="plan"></p><div id="foes"></div><button class="primary" id="briefClose">Zur Verteidigung</button></dialog>
 <dialog id="settings" aria-labelledby="configTitle">
@@ -325,11 +361,18 @@ function loadFailed(error){
  </div>
  <div class="configBottom" role="status" id="configMessage">Änderungen werden automatisch gespeichert.</div>
 </dialog>
+<script src="ladegroessen.js"></script>
 <script src="turmklang.js"></script>
 <script src="ergebnisklang.js"></script>
 <script src="einstellungen.js"></script>
 <script src="vendor/three.min.js"></script><script src="vendor/GLTFLoader.js"></script><script src="vendor/SkeletonUtils.js"></script>
-<script>loadProgress(5,'Bauarbeiter und Gelände laden …')</script>
+<script>loadProgress(5,'Bauarbeiter und Gelände laden …','terrain')</script>
 <script src="arbeiter-glb.js"></script><script src="boden-textur.js"></script>
-<script>loadProgress(15,'Türme und Gebäude laden …')</script>
-<script src="tuerme-glb.js"></script><script src="zombies-glb.js"></script><script src="gegner-glb.js"></script><script src="hq-glb.js"></script><script src="welt.js"></script><script src="kampagne.js" onerror="loadFailed(event)"></script><script src="spiel.js" onerror="loadFailed(event)"></script></html>
+<script>loadProgress(15,'Türme und Gebäude laden …','buildings')</script>
+<script src="tuerme-glb.js"></script>
+<script>loadProgress(23,'Zombie-Truppen laden …','troops')</script>
+<script src="zombies-glb.js"></script>
+<script>loadProgress(27,'Gegner laden …','enemies')</script>
+<script src="gegner-glb.js"></script>
+<script>loadProgress(31,'Hauptquartiere laden …','bases')</script>
+<script src="hq-glb.js"></script><script src="welt.js"></script><script src="kampagne.js" onerror="loadFailed(event)"></script><script src="spiel.js" onerror="loadFailed(event)"></script></html>

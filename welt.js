@@ -2287,22 +2287,22 @@ function createWorld(){
  }
  async function preload(report){
   if(!T.GLTFLoader)return;
-  const jobs=[['Bauarbeiter',loadWorkers]];
+  const jobs=[['Bauarbeiter',loadWorkers,'workers']];
   for(const [key,encoded] of Object.entries(window.zombieGLB||{})){
-   jobs.push([types[key][0],()=>loadCharacter(Number(key),encoded)])
+   jobs.push([types[key][0],()=>loadCharacter(Number(key),encoded),'troops'])
   }
   delete window.zombieGLB;
   for(const [key,encoded] of Object.entries(window.enemyGLB||{})){
-   jobs.push([key==='limo'?'Dienstwagen':enemyBook[key][0],()=>loadCharacter(key,encoded)])
+   jobs.push([key==='limo'?'Dienstwagen':enemyBook[key][0],()=>loadCharacter(key,encoded),'enemies'])
   }
   delete window.enemyGLB;
-  (window.hqGLB||[]).forEach((encoded,i)=>jobs.push(['Hauptquartier '+(i+1),()=>loadBase(i,encoded)]));
+  (window.hqGLB||[]).forEach((encoded,i)=>jobs.push(['Hauptquartier '+(i+1),()=>loadBase(i,encoded),'bases']));
   delete window.hqGLB;
   modelNames.forEach((name,i)=>{
-   if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name)])
+   if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name),'buildings'])
   });
-  for(const [index,[name,load]] of jobs.entries()){
-   report(index/jobs.length,name);
+  for(const [index,[name,load,section]] of jobs.entries()){
+   report(index/jobs.length,name,section);
    try{await load()}catch(error){console.warn('Ersatzmodell für '+name,error)}
   }
   delete window.towerGLB

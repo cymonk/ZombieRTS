@@ -325,6 +325,31 @@ function updateResearchBadges(){
  }
  mark($('town'),totalReady);mark($('research'),totalReady)
 }
+// Dieselben Bildobjekte beim Wechsel zwischen Forschung und Kampagne wiederverwenden.
+const missionPreviews=[];
+async function preloadMissionPreviews(){
+ let loaded=0;
+ await Promise.all(missions.map(async ([name],i)=>{
+  const path='Missionskonzepte/'+String(i+1).padStart(2,'0')+'-'+name;
+  const img=missionPreviews[i]=new Image();
+  img.alt='';
+  const ready=new Promise(resolve=>{
+   const timer=setTimeout(resolve,15000);
+   const finish=()=>{clearTimeout(timer);resolve()};
+   img.onload=async()=>{
+    try{await img.decode()}catch{} // Bereits geladene Bilder bleiben auch ohne decode() nutzbar.
+    finish()
+   };
+   img.onerror=()=>{
+    if(img.src.endsWith('.webp'))img.src=path+'.png';
+    else finish()
+   };
+   img.src=path+'.webp'
+  });
+  await ready;
+  loadProgress(45+Math.floor(5*++loaded/missions.length),'Missionsbilder vorbereiten …')
+ }))
+}
 function city(i=branch){
 (i<0?document.querySelector('#panel .row'):$('sky')).append($('cityGear'));
 $('city').classList.toggle('campaign',i<0);
@@ -349,7 +374,8 @@ nodes.innerHTML=missions.map(([n,t,d],j)=>{
 const won=data.won.includes(j),locked=!unlocked(j);
 const state=locked?'🔒 Gesperrt':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':won?'✓ Erneut spielen':'Starten';
 const number=String(j+1).padStart(2,'0');
-return '<button class="missionCard '+(!locked&&!won?'available':'')+'" '+(locked?'disabled':'onclick="launch('+j+')"')+'><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen'+(won?'':' · +'+firstWinBrains[j]+' Brains')+'</small></button>'}).join('');
+return '<button class="missionCard '+(!locked&&!won?'available':'')+'" '+(locked?'disabled':'onclick="launch('+j+')"')+'><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen'+(won?'':' · +'+firstWinBrains[j]+' Brains')+'</small></button>'}).join('');
+nodes.querySelectorAll('.missionCard').forEach((card,j)=>card.prepend(missionPreviews[j]));
 if(!done)nodes.querySelector('.available')?.scrollIntoView({block:'nearest'});return}
 $('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
 const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
@@ -703,7 +729,7 @@ function dealDamage(g,m,amount){
   return
  }
  if(!g.unit){towerStats[g.i].kills++;awardXP(g)}
- money+=m.boss?30:4;
+ money+=m.boss?30:mission===1?5:4; // Weniger Gegner im Krankenhaus, gleicher Schrottertrag pro Welle.
  if(m.boss){earned+=10;data.brains+=10;save();say(enemyBook[m.kind][0]+' besiegt · +10 Brains')}
 }
 function tickPoison(m,dt){
@@ -749,7 +775,14 @@ if(m.priest)bless(m);
 if(m.boss)m.phase=bossPhase(m);
 const sprint=m.phase==='sprint';
 if(m.regen)m.life=Math.min(m.max,m.life+dt*m.max*.035);
-if(m.medic)for(let a of mobs)if(a!==m&&dist(m,a)<1.6)a.life=Math.min(a.max,a.life+dt*9);
+if(m.medic)for(const a of mobs){
+ if(a===m||dist(m,a)>=1.6)continue;
+ if(mission===1){
+  if(a.lastMedicHeal===clock)continue;
+  a.lastMedicHeal=clock
+ }
+ a.life=Math.min(a.max,a.life+dt*(mission===1?5:9))
+}
 let blocked=melee(m,units,dt);m.blocked=blocked;
 m.slow-=dt;if(m.slow<=0)m.slowFactor=.48;let boost=mobs.some(a=>a.officer&&a!==m&&dist(m,a)<1.65);
 if(!blocked)m.d+=dt*(sprint?2.16:m.runner&&m.age%4<1?2.8:m.roller&&m.d>m.track.length/2?2.65:m.fast?1.95:m.truck?.64:m.boss?.72:1.06)*(m.slow>0&&!m.suit&&!sprint?(m.slowFactor??.48):1)*(boost?1.3:1);
@@ -1111,7 +1144,7 @@ function gateLayout(){
   const [x,y]=proj(...route[track[0]]);
   reserve(x-S*.6,y-S*.4,S*1.2,S*.8)
  }
- const [hx,hy]=mission===11?proj(0,9.6):mission===10?proj(0,-3.9,6.38):mission===9?proj(-6.55,-1,4.4):mission===8?proj(0,1.52,2.18):mission===7?proj(6.7,2.4,5.2):mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
+ const [hx,hy]=mission===11?proj(0,9.6):mission===10?proj(0,-3.9,6.38):mission===9?proj(-6.55,-1,4.4):mission===8?proj(0,-.32,5.25):mission===7?proj(6.7,2.4,5.2):mission===6?proj(7.3,-.6,5.6):mission===3?proj(2.4,11.6):proj(baseX,baseY,mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3);
  reserve(hx-85,hy-16,170,33);
  const hud=$('bossHud');
  if(!hud.hidden)reserve(0,0,W,hud.offsetHeight);
@@ -1981,7 +2014,7 @@ for(const f of fx)drawShot(f);
 for(let g of guns)if(tower(g.i)&&!g.work){if(g.frozen)drawFrost(g);towerStars(g);if(canUpgrade(g))upgradeArrow(g)}
 const place=gateLayout();
 const signs=preview?[]:routes.map((track,j)=>[...route[track[0]],1.5,'TOR'+(routes.length>1?' '+(j+1):''),'#ff9682',j]);
-for(let [x,y,z,t,color,gate] of [...signs,[baseX,baseY,world?(mission===5?7.53:mission===4?5.38:mission===1?5.55:mission===2?6.78:mission?2.3:3.3):2,'GRUFT','#cdff89']]){
+for(let [x,y,z,t,color,gate] of [...signs,[baseX,baseY,world?(mission===5?7.53:mission===4?6.1:mission===1?5.55:mission===2?6.78:mission?2.3:3.3):2,'GRUFT','#cdff89']]){
 let [u,v]=proj(x,y,z);
 if(gate!=null){
  if(gate===0)t+=' · Welle '+wave+'/'+total;
@@ -1994,7 +2027,7 @@ if(t==='GRUFT'){
  if(mission===11){t='STADTFESTUNG';[u,v]=proj(0,9.6)}
  if(mission===10){t='FUNKGRUFT';[u,v]=proj(0,-3.9,6.38)}
  if(mission===9){t='SCHÄDELMINE';[u,v]=proj(-6.55,-1,4.4)}
- if(mission===8){t='BUNKER';[u,v]=proj(0,1.52,2.18)}
+ if(mission===8){t='BUNKER';[u,v]=proj(0,-.32,5.25)}
  if(mission===7){t='GEISTERLOK';[u,v]=proj(6.7,2.4,5.2)}
  if(mission===6){t='MUTANTENTANK';[u,v]=proj(7.3,-.6,5.6)}
  if(mission===5)t='RATHAUS';
@@ -2151,19 +2184,14 @@ async function startGame(){
    img.addEventListener('error',finish,{once:true})
   });
   if(!img.naturalWidth)console.warn('Bild nicht verfügbar',img.src.slice(0,90));
-  loadProgress(35+Math.floor(15*++loaded/images.length),'Gelände und Symbole vorbereiten …')
+  loadProgress(35+Math.floor(10*++loaded/images.length),'Gelände und Symbole vorbereiten …')
  }));
+ await preloadMissionPreviews();
  if(world)await world.preload((fraction,name)=>loadProgress(50+Math.floor(45*fraction),name+' vorbereiten …'));
  loadProgress(95,'Stadt aufbauen …');
  reset();render();
  loadProgress(100,'Bereit');
  loadingScreen.close();
  city(-1);last=performance.now();requestAnimationFrame(frame);
- // Die großen Vorschaubilder erst nach dem Spielstart im Hintergrund laden.
- for(const [i,[name]] of missions.entries()){
-  const img=new Image();
-  img.fetchPriority='low';
-  img.src='Missionskonzepte/'+String(i+1).padStart(2,'0')+'-'+name+'.png'
- }
 }
 startGame().catch(loadFailed)

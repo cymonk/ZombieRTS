@@ -208,49 +208,53 @@ function createWorld(){
   crane(-9.28,1.7,-1);crane(8.15,-7,-1);
   // Rumpf mit verjüngtem Bug, Achterkastell und beleuchteten Stückpforten.
   const Z=9.5;
-  for(let j=0;j<20;j++)box(-.24+j*.26,.69,Z,.24,.055,Math.min(1.75,.4+j*.27),j%3?'#744631':'#654133');
-  for(const x of [.7,2.1,3.7,4.8]){
-   post(x,.86,Z+.92,.07,.45,.07,iron);orb(x,1.12,Z+.92,.11,green);shine(x,1.12,Z+.92,.62,0x68ff3c)
-  }
-  for(let j=0;j<25;j++){
-   const x=-.5+j*.235,r=Math.min(1,.18+j*.126,1.3-(j-20)*.1),h=.62+Math.max(0,6-j)*.075;
-   box(x,.02,Z,.25,1.09,r*1.95,j%3?rust:'#773932');
-   box(x,h-.16,Z,.25,.38,r*2.04,'#412639');
-   box(x,h+.05,Z,.25,.07,r*2.09,'#c28244');
-   box(x,-.25,Z,.25,.12,r*2.06,iron);
-   if(j%2===0)for(const d of [-1,1]){
-    const z=Z+d*r*1.03;
-    box(x,.24,z,.27,.25,.08,iron);box(x,.24,z+d*.05,.17,.16,.06,green);
-    shine(x,.24,z+d*.12,.85,0x68ff3c)
+  if(!hq){
+   for(let j=0;j<20;j++)box(-.24+j*.26,.69,Z,.24,.055,Math.min(1.75,.4+j*.27),j%3?'#744631':'#654133');
+   for(const x of [.7,2.1,3.7,4.8]){
+    post(x,.86,Z+.92,.07,.45,.07,iron);orb(x,1.12,Z+.92,.11,green);shine(x,1.12,Z+.92,.62,0x68ff3c)
    }
+   for(let j=0;j<25;j++){
+    const x=-.5+j*.235,r=Math.min(1,.18+j*.126,1.3-(j-20)*.1),h=.62+Math.max(0,6-j)*.075;
+    box(x,.02,Z,.25,1.09,r*1.95,j%3?rust:'#773932');
+    box(x,h-.16,Z,.25,.38,r*2.04,'#412639');
+    box(x,h+.05,Z,.25,.07,r*2.09,'#c28244');
+    box(x,-.25,Z,.25,.12,r*2.06,iron);
+    if(j%2===0)for(const d of [-1,1]){
+     const z=Z+d*r*1.03;
+     box(x,.24,z,.27,.25,.08,iron);box(x,.24,z+d*.05,.17,.16,.06,green);
+     shine(x,.24,z+d*.12,.85,0x68ff3c)
+    }
+   }
+   box(4.5,1,Z,1.32,.81,1.54,rust);box(4.5,1.47,Z,1.51,.15,1.72,iron);
+   for(let j=0;j<4;j++)box(4.02+j*.31,1.13,Z+.79,.22,.33,.05,green);
   }
-  box(4.5,1,Z,1.32,.81,1.54,rust);box(4.5,1.47,Z,1.51,.15,1.72,iron);
-  for(let j=0;j<4;j++)box(4.02+j*.31,1.13,Z+.79,.22,.33,.05,green);
   for(let j=0;j<32;j++)box(5,-.05,4.56+j*.125,.98,.097,.119,j%2?'#95603c':'#ac7046');
   for(const x of [4.51,5.49]){
    box(x,.2,6.5,.06,.07,4,gold);
    for(let j=0;j<5;j++)post(x,-.11,4.5+j,.12,.76,.12,iron)
   }
-  beam(-1.48,1.64,Z,.5,.56,Z,.14,rust);
-  for(const [x,h,w] of [[1.16,3.58,1.77],[3.12,4.34,2.04]]){
-   post(x,h/2,Z,.12,h,.12,'#713c27');
-   for(const k of [-1,1])beam(x,h-.14,Z,x+k*w*.63,.78,Z+.67,.033,iron);
-   box(x,h-.39,Z,w+.22,.09,.11,'#b67339');
-   for(let j=0;j<20;j++){
-    const u=j/20-.475,l=(h-1.42)*(.91-rand()*.21)-(j%6===1?.4:0);
-    box(x+u*w,h-.42-l/2,Z+.06+.21*Math.cos(u*3),w/19,l,.072,j%4?'#184248':'#205459')
+  if(!hq){
+   beam(-1.48,1.64,Z,.5,.56,Z,.14,rust);
+   for(const [x,h,w] of [[1.16,3.58,1.77],[3.12,4.34,2.04]]){
+    post(x,h/2,Z,.12,h,.12,'#713c27');
+    for(const k of [-1,1])beam(x,h-.14,Z,x+k*w*.63,.78,Z+.67,.033,iron);
+    box(x,h-.39,Z,w+.22,.09,.11,'#b67339');
+    for(let j=0;j<20;j++){
+     const u=j/20-.475,l=(h-1.42)*(.91-rand()*.21)-(j%6===1?.4:0);
+     box(x+u*w,h-.42-l/2,Z+.06+.21*Math.cos(u*3),w/19,l,.072,j%4?'#184248':'#205459')
+    }
+    box(x-.27,h-.03,Z,.56,.27,.07,'#8bd341');shine(x,h,Z,.74,0x85ff45)
    }
-   box(x-.27,h-.03,Z,.56,.27,.07,'#8bd341');shine(x,h,Z,.74,0x85ff45)
-  }
-  function skull(x,h,z,r){
-   part('ball',x,h,z,1.12*r,1.04*r,.68*r,bone);
-   for(const k of [-1,1]){
-    orb(x+k*.217*r,h,z+.27*r,.35*r,iron);
-    orb(x+k*.217*r,h,z+.4*r,.18*r,green);shine(x+k*.217*r,h,z+.47*r,r*.83,0x91ff31)
+   function skull(x,h,z,r){
+    part('ball',x,h,z,1.12*r,1.04*r,.68*r,bone);
+    for(const k of [-1,1]){
+     orb(x+k*.217*r,h,z+.27*r,.35*r,iron);
+     orb(x+k*.217*r,h,z+.4*r,.18*r,green);shine(x+k*.217*r,h,z+.47*r,r*.83,0x91ff31)
+    }
+    for(let j=-2;j<=2;j++)box(x+j*.135*r,h-.42*r,z+.18*r,.114*r,.35*r,.2*r,bone)
    }
-   for(let j=-2;j<=2;j++)box(x+j*.135*r,h-.42*r,z+.18*r,.114*r,.35*r,.2*r,bone)
+   skull(-.07,1.13,Z+.66,1.19);skull(3.12,2.97,Z+.32,.7)
   }
-  skull(-.07,1.13,Z+.66,1.19);skull(3.12,2.97,Z+.32,.7)
  }
  // Die beiden Außenflügel werden bei gedrehter Kamera ausgeblendet.
  const wards=[{},{}],clinicEffects=[];
@@ -298,25 +302,27 @@ function createWorld(){
   }
   batch=scenery;
   // Notaufnahme mit geripptem Portal und Versorgungsschläuchen.
-  box(-5,1.41,-6.46,3.27,2.86,1.52,steel);
-  box(-5,2.87,-6.45,3.55,.18,1.75,white);
-  box(-5,2.98,-6.45,3.12,.1,1.42,glass);
-  for(const d of [-1,1]){
-   box(-5+d*1.14,1.42,-5.64,.77,2.81,.3,white);
-   box(-5+d*.72,1.05,-5.46,.16,2.1,.24,bone);
-   box(-5+d*1.21,1.2,-5.46,.3,1.85,.1,glass);
-   box(-5+d*1.21,1.2,-5.39,.11,1.6,.09,green);
-   for(let j=0;j<2;j++){
-    const x=-5+d*(1+j*.29),z=-6.66+j*.52;
-    beam(x,3,z,x,3.58,z,.13,dark);beam(x,3.58,z,-5+d*.48,3.73,z,.13,dark)
+  if(!hq){
+   box(-5,1.41,-6.46,3.27,2.86,1.52,steel);
+   box(-5,2.87,-6.45,3.55,.18,1.75,white);
+   box(-5,2.98,-6.45,3.12,.1,1.42,glass);
+   for(const d of [-1,1]){
+    box(-5+d*1.14,1.42,-5.64,.77,2.81,.3,white);
+    box(-5+d*.72,1.05,-5.46,.16,2.1,.24,bone);
+    box(-5+d*1.21,1.2,-5.46,.3,1.85,.1,glass);
+    box(-5+d*1.21,1.2,-5.39,.11,1.6,.09,green);
+    for(let j=0;j<2;j++){
+     const x=-5+d*(1+j*.29),z=-6.66+j*.52;
+     beam(x,3,z,x,3.58,z,.13,dark);beam(x,3.58,z,-5+d*.48,3.73,z,.13,dark)
+    }
    }
-  }
-  box(-5,1,-5.65,1.37,2,.08,'!#42dd79');
-  box(-5,.93,-5.56,.055,1.88,.05,glass);
-  for(let j=-5;j<=5;j++)box(-5+j*.13,2.13,-5.6,.07,.94-.12*Math.abs(j),.13,green);
-  for(let j=0;j<12;j++){
-   const a=j*Math.PI/12,b=a+Math.PI/12;
-   beam(-5+.74*Math.cos(a),1.85+.74*Math.sin(a),-5.43,-5+.74*Math.cos(b),1.85+.74*Math.sin(b),-5.43,.17,bone)
+   box(-5,1,-5.65,1.37,2,.08,'!#42dd79');
+   box(-5,.93,-5.56,.055,1.88,.05,glass);
+   for(let j=-5;j<=5;j++)box(-5+j*.13,2.13,-5.6,.07,.94-.12*Math.abs(j),.13,green);
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/12,b=a+Math.PI/12;
+    beam(-5+.74*Math.cos(a),1.85+.74*Math.sin(a),-5.43,-5+.74*Math.cos(b),1.85+.74*Math.sin(b),-5.43,.17,bone)
+   }
   }
   shine(-5,1,-5.22,3.4,0x68ff37);shine(-5,3.33,-6,3.2,0x26ff86);
   for(const [x,z] of clinicLights){
@@ -382,18 +388,20 @@ function createWorld(){
   for(const [x,z] of [[-7,-1],[7,4]]){
    if(Math.sin(clock*3+x)<.87||Math.sin(clock*29)<.1)box(x,2.24,z+.13,.78,.4,.03,'!#d8fbff')
   }
-  const beat=1+.07*Math.pow(Math.max(0,Math.sin(clock*5)),5);
-  for(const d of [-1,1]){
-   part('ball',-5+d*.31,3.67,-6.34,.99*beat,1.28*beat,1.16*beat,'#c32242',0,-d*.42);
-   beam(-5+d*.19,3.92,-6.3,-5+d*.52,4.51,-6.3,.22,'#cd2842');
-   post(-5+d*.52,4.51,-6.3,.29,.09,.29,'#fa5361');
-   post(-5+d*.52,4.56,-6.3,.18,.02,.18,dark)
+  if(!hq){
+   const beat=1+.07*Math.pow(Math.max(0,Math.sin(clock*5)),5);
+   for(const d of [-1,1]){
+    part('ball',-5+d*.31,3.67,-6.34,.99*beat,1.28*beat,1.16*beat,'#c32242',0,-d*.42);
+    beam(-5+d*.19,3.92,-6.3,-5+d*.52,4.51,-6.3,.22,'#cd2842');
+    post(-5+d*.52,4.51,-6.3,.29,.09,.29,'#fa5361');
+    post(-5+d*.52,4.56,-6.3,.18,.02,.18,dark)
+   }
+   for(const sign of [-1,1])for(let n=0;n<4;n++){
+    const h=3.41+n*.16;
+    beam(-5+sign*.09,h,-5.7,-5+sign*(.39+.05*n),h+.21,-5.82,.044,'#761728')
+   }
+   beam(-5,3.44,-6.36,-5,4.65,-6.36,.21,'#ad1833');
   }
-  for(const sign of [-1,1])for(let n=0;n<4;n++){
-   const h=3.41+n*.16;
-   beam(-5+sign*.09,h,-5.7,-5+sign*(.39+.05*n),h+.21,-5.82,.044,'#761728')
-  }
-  beam(-5,3.44,-6.36,-5,4.65,-6.36,.21,'#ad1833');
   for(const [x,z] of [[6,-5.09],[7,-5.09],[-7,4.16]]){
    for(const d of [-1,1])box(x+d*.21,1.26,z,.24,.14,.16,Math.sin(clock*9+x)*d>0?'!#62cdff':'!#e82d42')
   }
@@ -531,50 +539,52 @@ function createWorld(){
    for(let i=-3;i<=3;i++)beam(x+i*.08,.58,2,x+i*.08+.065,.58,2,.81,wire)
   }
   // Generatorhalle mit gerippter Glaskuppel und zwei Kupferspulen.
-  box(5,.21,-4.95,5,.47,3,metal);
-  box(5,1.15,-5,4.62,1.8,2.58,edge);
-  box(5,2.1,-5,4.86,.22,2.73,ink);
-  for(let i=0;i<5;i++)box(5,.05+i*.084,-2.87-i*.15,1.37,.1,.19,edge);
-  box(5,1.1,-3.6,1.24,1.57,.26,wire);
-  box(5,1.07,-3.45,.95,1.34,.08,'!#8845f6');
-  for(let i=0;i<14;i++){
-   const a=i*Math.PI/14,b=a+Math.PI/14;
-   beam(5+.64*Math.cos(a),1.66+.64*Math.sin(a),-3.45,5+.64*Math.cos(b),1.66+.64*Math.sin(b),-3.45,.18,metal)
-  }
-  shine(5,1.22,-3.22,2.25,0x9640ff);
-  post(5,2.31,-5,2.83,.38,2.83,metal);
-  part('ball',5,2.42,-5,2.57,2.29,2.57,blue);
-  for(let j=0;j<14;j++){
-   const a=j*Math.PI/7;
-   const point=t=>[5+1.31*Math.cos(a)*Math.cos(t),2.42+1.18*Math.sin(t),-5+1.31*Math.sin(a)*Math.cos(t)];
-   for(let k=0;k<6;k++)beam(...point(k*Math.PI/12),...point((k+1)*Math.PI/12),.065,metal)
-  }
-  for(let j=0;j<22;j++){
-   const a=j*Math.PI/11,b=a+Math.PI/11;
-   beam(5+1.12*Math.cos(a),3.03,-5+1.12*Math.sin(a),5+1.12*Math.cos(b),3.03,-5+1.12*Math.sin(b),.06,metal)
-  }
-  orb(5,3.68,-5,.28,gold);
-  for(const x of [4.1,5.9]){
-   box(x,1.34,-3.66,.33,1.39,.24,metal);
-   for(const k of [1,1.48])box(x,k,-3.51,.17,.41,.05,amber)
-  }
-  for(const d of [-1,1]){
-   const x=5+d*1.67;
-   stripes(x,.29,-3.39,1.48);lantern(5+d*.79,-3.24,.94);
-   post(x,1.24,-4.16,1.46,1.73,1.46,metal);
-   for(let i=0;i<9;i++){
-    const a=i*Math.PI*2/9;
-    box(x+.696*Math.sin(a),1.21,-4.16+.696*Math.cos(a),.21,1,.04,amber,a)
+  if(!hq){
+   box(5,.21,-4.95,5,.47,3,metal);
+   box(5,1.15,-5,4.62,1.8,2.58,edge);
+   box(5,2.1,-5,4.86,.22,2.73,ink);
+   for(let i=0;i<5;i++)box(5,.05+i*.084,-2.87-i*.15,1.37,.1,.19,edge);
+   box(5,1.1,-3.6,1.24,1.57,.26,wire);
+   box(5,1.07,-3.45,.95,1.34,.08,'!#8845f6');
+   for(let i=0;i<14;i++){
+    const a=i*Math.PI/14,b=a+Math.PI/14;
+    beam(5+.64*Math.cos(a),1.66+.64*Math.sin(a),-3.45,5+.64*Math.cos(b),1.66+.64*Math.sin(b),-3.45,.18,metal)
    }
-   post(x,2.12,-4.16,1.59,.23,1.59,edge);
-   post(x,2.92,-4.16,.65,1.68,.65,wire);
-   for(let i=0;i<10;i++)post(x,2.33+i*.15,-4.16,.91,.095,.91,i%2?'#ed8746':'#b85529');
-   post(x,3.85,-4.16,1.37,.24,1.37,copper);post(x,3.99,-4.16,.95,.07,.95,blue);
-   shine(x,4.1,-4.16,2.26,0x39cdff);
-   for(let i=0;i<2;i++){
-    const u=5+d*2.39,z=-5.68+i*.71;
-    post(u,1.02,z,.43,1.6,.43,blue);
-    for(let j=0;j<4;j++)post(u,.49+j*.42,z,.5,.09,.5,metal)
+   shine(5,1.22,-3.22,2.25,0x9640ff);
+   post(5,2.31,-5,2.83,.38,2.83,metal);
+   part('ball',5,2.42,-5,2.57,2.29,2.57,blue);
+   for(let j=0;j<14;j++){
+    const a=j*Math.PI/7;
+    const point=t=>[5+1.31*Math.cos(a)*Math.cos(t),2.42+1.18*Math.sin(t),-5+1.31*Math.sin(a)*Math.cos(t)];
+    for(let k=0;k<6;k++)beam(...point(k*Math.PI/12),...point((k+1)*Math.PI/12),.065,metal)
+   }
+   for(let j=0;j<22;j++){
+    const a=j*Math.PI/11,b=a+Math.PI/11;
+    beam(5+1.12*Math.cos(a),3.03,-5+1.12*Math.sin(a),5+1.12*Math.cos(b),3.03,-5+1.12*Math.sin(b),.06,metal)
+   }
+   orb(5,3.68,-5,.28,gold);
+   for(const x of [4.1,5.9]){
+    box(x,1.34,-3.66,.33,1.39,.24,metal);
+    for(const k of [1,1.48])box(x,k,-3.51,.17,.41,.05,amber)
+   }
+   for(const d of [-1,1]){
+    const x=5+d*1.67;
+    stripes(x,.29,-3.39,1.48);lantern(5+d*.79,-3.24,.94);
+    post(x,1.24,-4.16,1.46,1.73,1.46,metal);
+    for(let i=0;i<9;i++){
+     const a=i*Math.PI*2/9;
+     box(x+.696*Math.sin(a),1.21,-4.16+.696*Math.cos(a),.21,1,.04,amber,a)
+    }
+    post(x,2.12,-4.16,1.59,.23,1.59,edge);
+    post(x,2.92,-4.16,.65,1.68,.65,wire);
+    for(let i=0;i<10;i++)post(x,2.33+i*.15,-4.16,.91,.095,.91,i%2?'#ed8746':'#b85529');
+    post(x,3.85,-4.16,1.37,.24,1.37,copper);post(x,3.99,-4.16,.95,.07,.95,blue);
+    shine(x,4.1,-4.16,2.26,0x39cdff);
+    for(let i=0;i<2;i++){
+     const u=5+d*2.39,z=-5.68+i*.71;
+     post(u,1.02,z,.43,1.6,.43,blue);
+     for(let j=0;j<4;j++)post(u,.49+j*.42,z,.5,.09,.5,metal)
+    }
    }
   }
  }
@@ -589,15 +599,17 @@ function createWorld(){
    }
   }
   for(const d of [-1,1]){
-   const x=5+d*1.67;
-   arc(x,4,-4.16,5,3.7,-5,10);
-   arc(x,4,-4.16,x+d*1.6,4.86+Math.sin(frame*.5)*.24,-4.68,12);
-   arc(x,4,-4.16,x+d*.35,4.93,-4.12,6)
+   const x=5+d*(hq?1.575:1.67),tip=hq?4.51:4,z=hq?-4.65:-4.16;
+   arc(x,tip,z,5,3.7,-5,10);
+   arc(x,tip,z,x+d*1.6,4.86+Math.sin(frame*.5)*.24,-4.68,12);
+   arc(x,tip,z,x+d*.35,4.93,-4.12,6)
   }
-  post(5,.93,-3.32,.19,.82,.19,dark);
-  for(let i=0;i<4;i++)post(5,.68+i*.14,-3.32,.32,.045,.32,'!#ba82ff');
-  orb(5,1.37,-3.32,.28,'!#ecdbff');
-  for(const d of [-1,1])arc(5,1.37,-3.29,5+d*.47,1.83,-3.29,5)
+  if(!hq){
+   post(5,.93,-3.32,.19,.82,.19,dark);
+   for(let i=0;i<4;i++)post(5,.68+i*.14,-3.32,.32,.045,.32,'!#ba82ff');
+   orb(5,1.37,-3.32,.28,'!#ecdbff');
+   for(const d of [-1,1])arc(5,1.37,-3.29,5+d*.47,1.83,-3.29,5)
+  }
  }
  const townRim=[{},{},{},{}];
  function oldTown(){
@@ -694,41 +706,43 @@ function createWorld(){
    part('pyramid',k*3.23,1.33,-2.72,.54,.43,.54,trim)
   }
   // Herrenhaus, gotische Fenster und Freitreppe.
-  box(0,.27,-5.14,6.53,.61,2.7,stone);
-  box(0,1.48,-5.21,5.63,2.11,2.05,'#534355');
-  for(let n=0;n<7;n++)box(0,.042+n*.078,-3.07-n*.146,1.87,.09,.17,trim);
-  for(const k of [-1,0,1]){
-   const x=k*2.31,h=k?2.54:3.26,w=k?1.54:2.08;
-   box(x,h*.5+.28,-5.13,w,h,2.27,'#655260');
-   for(let j=0;j<7;j++)box(x,h+.27+j*w*.061,-5.1,w*(1-j/7),.18,2.14,'#5a4955');
-   roof(x,h+.27,-5.09,w+.35,2.82,'#76293a');
-   windowPane(x,h-.16,-3.965,w*.51,1.02,moss);
-   for(const d of [-1,1]){
-    beam(x+d*w*.31,h+.35,-3.88,x,h+.68,-3.88,.085,iron);
-    box(x+d*w*.43,h*.5+.26,-3.94,.13,h,.15,stone)
+  if(!hq){
+   box(0,.27,-5.14,6.53,.61,2.7,stone);
+   box(0,1.48,-5.21,5.63,2.11,2.05,'#534355');
+   for(let n=0;n<7;n++)box(0,.042+n*.078,-3.07-n*.146,1.87,.09,.17,trim);
+   for(const k of [-1,0,1]){
+    const x=k*2.31,h=k?2.54:3.26,w=k?1.54:2.08;
+    box(x,h*.5+.28,-5.13,w,h,2.27,'#655260');
+    for(let j=0;j<7;j++)box(x,h+.27+j*w*.061,-5.1,w*(1-j/7),.18,2.14,'#5a4955');
+    roof(x,h+.27,-5.09,w+.35,2.82,'#76293a');
+    windowPane(x,h-.16,-3.965,w*.51,1.02,moss);
+    for(const d of [-1,1]){
+     beam(x+d*w*.31,h+.35,-3.88,x,h+.68,-3.88,.085,iron);
+     box(x+d*w*.43,h*.5+.26,-3.94,.13,h,.15,stone)
+    }
+    if(k){
+     windowPane(x,1.08,-3.96,.54,.78,moss);
+     windowPane(k*1.31,1.57,-4.13,.37,1.2,moss);
+     box(x+.21,3.24,-5.64,.33,1.45,.39,stone);
+     for(let j=0;j<12;j++)orb(x+k*.76+rand()*.23,.66+j*.17,-3.88,.28,j%2?'#9a2531':'#c03923')
+    }
    }
-   if(k){
-    windowPane(x,1.08,-3.96,.54,.78,moss);
-    windowPane(k*1.31,1.57,-4.13,.37,1.2,moss);
-    box(x+.21,3.24,-5.64,.33,1.45,.39,stone);
-    for(let j=0;j<12;j++)orb(x+k*.76+rand()*.23,.66+j*.17,-3.88,.28,j%2?'#9a2531':'#c03923')
+   box(0,1.28,-3.91,1.32,1.58,.13,moss);
+   box(0,1.42,-3.81,.062,1.85,.08,iron);
+   roof(0,2.09,-3.96,1.73,.8,'#932e36');
+   for(const k of [-1,1]){
+    post(k*.74,1.34,-3.67,.17,1.7,.17,trim);
+    beam(k*.68,2,-3.73,0,2.49,-3.73,.12,trim);
+    for(const z of [-3.23,-4.01]){
+     const x=k*(z<-4?2.98:1.04);
+     box(x,.43,z,.43,.86,.46,stone);box(x,.89,z,.5,.1,.51,trim);
+     part('stone',x,1.15,z,.46,.55,.37,trim);orb(x,1.5,z,.34,stone);
+     for(const d of [-1,1])part('stone',x+d*.23,1.39,z-.1,.22,.62,.18,stone,0,-d*.61)
+    }
    }
+   shine(0,1.32,-3.35,3.33,0x55ff91);
+   for(const x of [-2.31,2.31])shine(x,2.31,-3.65,1.86,0x29fb97);
   }
-  box(0,1.28,-3.91,1.32,1.58,.13,moss);
-  box(0,1.42,-3.81,.062,1.85,.08,iron);
-  roof(0,2.09,-3.96,1.73,.8,'#932e36');
-  for(const k of [-1,1]){
-   post(k*.74,1.34,-3.67,.17,1.7,.17,trim);
-   beam(k*.68,2,-3.73,0,2.49,-3.73,.12,trim);
-   for(const z of [-3.23,-4.01]){
-    const x=k*(z<-4?2.98:1.04);
-    box(x,.43,z,.43,.86,.46,stone);box(x,.89,z,.5,.1,.51,trim);
-    part('stone',x,1.15,z,.46,.55,.37,trim);orb(x,1.5,z,.34,stone);
-    for(const d of [-1,1])part('stone',x+d*.23,1.39,z-.1,.22,.62,.18,stone,0,-d*.61)
-   }
-  }
-  shine(0,1.32,-3.35,3.33,0x55ff91);
-  for(const x of [-2.31,2.31])shine(x,2.31,-3.65,1.86,0x29fb97);
   // Gestreifte Verkaufsstände mit Kisten und Kürbissen.
   for(const [a,z] of marketStalls){
    const x=a+Math.sign(a)*.5;
@@ -867,52 +881,54 @@ function createWorld(){
    }
   }
   // Kuppel und Säulenportal.
-  box(0,2,-5.53,5.12,2.5,2.94,brick);
-  box(0,3.23,-5.51,5.43,.26,3.13,ivory);
-  post(0,3.46,-5.5,4.27,.33,4.27,rose);
-  part('ball',0,3.55,-5.5,4.08,2.68,4.08,'#427c72');
-  for(let j=0;j<18;j++){
-   const a=j*Math.PI/9;
-   const v=t=>[2.07*Math.sin(a)*Math.cos(t),3.56+1.37*Math.sin(t),-5.5+2.07*Math.cos(a)*Math.cos(t)];
-   for(let i=0;i<8;i++)beam(...v(i*Math.PI/16),...v((i+1)*Math.PI/16),.067,gold);
-   orb(...v(.08),.15,glint)
-  }
-  for(let i=0;i<36;i++){
-   const a=i*Math.PI/18,b=a+Math.PI/18;
-   beam(2.07*Math.sin(a),3.64,-5.5+2.07*Math.cos(a),2.07*Math.sin(b),3.64,-5.5+2.07*Math.cos(b),.085,gold);
-   if(i%3===0)peak(2.07*Math.sin(a),3.76,-5.5+2.07*Math.cos(a),.18,.32,.18,glint)
-  }
-  for(const d of [-1,1]){
-   for(let i=0;i<13;i++)box(d*(2.84+i*.41),3.1,-5.97,.048,.061,2.13,brick);
-   for(let i=0;i<9;i++){
-    const x=d*(.42+.116*i),h=3.48+i*.043;
-    part('stone',x,h,-3.39,.082,.23,.118,ivory,0,d*.6);
-    orb(x,h-.087,-3.38,.064,gold)
+  if(!hq){
+   box(0,2,-5.53,5.12,2.5,2.94,brick);
+   box(0,3.23,-5.51,5.43,.26,3.13,ivory);
+   post(0,3.46,-5.5,4.27,.33,4.27,rose);
+   part('ball',0,3.55,-5.5,4.08,2.68,4.08,'#427c72');
+   for(let j=0;j<18;j++){
+    const a=j*Math.PI/9;
+    const v=t=>[2.07*Math.sin(a)*Math.cos(t),3.56+1.37*Math.sin(t),-5.5+2.07*Math.cos(a)*Math.cos(t)];
+    for(let i=0;i<8;i++)beam(...v(i*Math.PI/16),...v((i+1)*Math.PI/16),.067,gold);
+    orb(...v(.08),.15,glint)
    }
-  }
-  post(0,4.94,-5.5,.4,.22,.4,gold);orb(0,5.15,-5.5,.26,glint);
-  arch(0,.9,-4,1.22,1.9);box(0,1.44,-3.84,.78,1.17,.09,'#263722');
-  shine(0,1.44,-3.55,1.9,0x82ff22);
-  for(const d of [-1,1]){
-   arch(d*1.36,1.02,-4.01,.71,1.58);
-   for(const a of [.77,1.49,2.16])column(d*a,.86,-3.64,2.43,.24);
-   const x=d*2.67;
-   box(x,2.28,-3.82,.57,1.98,.09,wine);skull(x,2.48,-3.74,.35);
-   for(const k of [-1,1])beam(x+k*.28,1.23,-3.72,x,1.46,-3.72,.054,gold)
-  }
-  gable(0,3.32,-3.55,5.14,1.06);skull(0,3.76,-3.37,.61);
-  for(let j=0;j<10;j++){
-   const z=-2.56-j*.13,h=.045+j*.085;
-   box(0,h,z,3.12,.1,.14,ivory);
-   box(0,h+.016,z,1.23,.11,.14,wine);
-   for(const d of [-1,1])box(d*.62,h+.018,z,.07,.111,.14,gold)
-  }
-  for(const d of [-1,1]){
-   const x=d*1.97;
-   box(x,.49,-3.19,.71,1,1.19,rose);box(x,1,-3.19,.8,.14,1.28,ivory);
-   part('ball',x,1.3,-3.21,.62,.55,.97,ivory);
-   part('stone',x,1.65,-2.95,.59,.63,.54,'#b78362');orb(x,1.62,-2.74,.39,ivory);
-   for(const k of [-1,1]){orb(x+k*.18,1.14,-2.73,.22,ivory);orb(x+k*.1,1.67,-2.57,.055,shadow)}
+   for(let i=0;i<36;i++){
+    const a=i*Math.PI/18,b=a+Math.PI/18;
+    beam(2.07*Math.sin(a),3.64,-5.5+2.07*Math.cos(a),2.07*Math.sin(b),3.64,-5.5+2.07*Math.cos(b),.085,gold);
+    if(i%3===0)peak(2.07*Math.sin(a),3.76,-5.5+2.07*Math.cos(a),.18,.32,.18,glint)
+   }
+   for(const d of [-1,1]){
+    for(let i=0;i<13;i++)box(d*(2.84+i*.41),3.1,-5.97,.048,.061,2.13,brick);
+    for(let i=0;i<9;i++){
+     const x=d*(.42+.116*i),h=3.48+i*.043;
+     part('stone',x,h,-3.39,.082,.23,.118,ivory,0,d*.6);
+     orb(x,h-.087,-3.38,.064,gold)
+    }
+   }
+   post(0,4.94,-5.5,.4,.22,.4,gold);orb(0,5.15,-5.5,.26,glint);
+   arch(0,.9,-4,1.22,1.9);box(0,1.44,-3.84,.78,1.17,.09,'#263722');
+   shine(0,1.44,-3.55,1.9,0x82ff22);
+   for(const d of [-1,1]){
+    arch(d*1.36,1.02,-4.01,.71,1.58);
+    for(const a of [.77,1.49,2.16])column(d*a,.86,-3.64,2.43,.24);
+    const x=d*2.67;
+    box(x,2.28,-3.82,.57,1.98,.09,wine);skull(x,2.48,-3.74,.35);
+    for(const k of [-1,1])beam(x+k*.28,1.23,-3.72,x,1.46,-3.72,.054,gold)
+   }
+   gable(0,3.32,-3.55,5.14,1.06);skull(0,3.76,-3.37,.61);
+   for(let j=0;j<10;j++){
+    const z=-2.56-j*.13,h=.045+j*.085;
+    box(0,h,z,3.12,.1,.14,ivory);
+    box(0,h+.016,z,1.23,.11,.14,wine);
+    for(const d of [-1,1])box(d*.62,h+.018,z,.07,.111,.14,gold)
+   }
+   for(const d of [-1,1]){
+    const x=d*1.97;
+    box(x,.49,-3.19,.71,1,1.19,rose);box(x,1,-3.19,.8,.14,1.28,ivory);
+    part('ball',x,1.3,-3.21,.62,.55,.97,ivory);
+    part('stone',x,1.65,-2.95,.59,.63,.54,'#b78362');orb(x,1.62,-2.74,.39,ivory);
+    for(const k of [-1,1]){orb(x+k*.18,1.14,-2.73,.22,ivory);orb(x+k*.1,1.67,-2.57,.055,shadow)}
+   }
   }
   // Bürgermeisterdenkmal mit Lorbeerkranz.
   for(const [r,h,y,col] of [[2.19,.12,.06,rose],[1.41,.2,.2,ivory],[1.23,.65,.59,brick],[1.33,.15,.97,ivory],[.88,.16,1.12,gold]])post(0,y,4.21,r*2,h,r*2,col);
@@ -1087,36 +1103,38 @@ function createWorld(){
    shine(x,1.12,z,1.52,0xc0ff00)
   }
   // Mutantentank mit Glaswand, Kontrollraum und Zulauf.
-  const X=7.3,Z=-.68;
-  post(X,.14,Z,3.8,1.49,3.8,steel);
-  post(X,.89,Z,3.03,.095,3.03,acid);
-  for(const h of [.81,3.36,3.86])post(X,h,Z,3.38,.19,3.38,ink);
-  post(X,3.61,Z,3,.43,3,'!#deff30');
-  post(X,3.98,Z,2.49,.18,2.49,edge);
-  post(X,4.4,Z,.81,.92,.81,acid);post(X,4.82,Z,1.16,.27,1.16,steel);
-  pipe([[X,4.84,Z],[X,4.84,-5.76],[8.15,4.84,-5.76],[8.15,4.1,-5.76]],.54);
-  for(let i=0;i<16;i++){
-   const a=i*Math.PI/8,u=Math.sin(a),v=Math.cos(a);
-   box(X+1.53*u,3.64,Z+1.53*v,.085,.57,.16,steel,a);
-   if(i%4===2)post(X+u*1.5,2.09,Z+v*1.5,.15,2.53,.15,ink);
-   if(v<-.18)box(X+u*1.4,2.07,Z+v*1.4,.59,2.41,.054,'!#94be0b',a)
+  if(!hq){
+   const X=7.3,Z=-.68;
+   post(X,.14,Z,3.8,1.49,3.8,steel);
+   post(X,.89,Z,3.03,.095,3.03,acid);
+   for(const h of [.81,3.36,3.86])post(X,h,Z,3.38,.19,3.38,ink);
+   post(X,3.61,Z,3,.43,3,'!#deff30');
+   post(X,3.98,Z,2.49,.18,2.49,edge);
+   post(X,4.4,Z,.81,.92,.81,acid);post(X,4.82,Z,1.16,.27,1.16,steel);
+   pipe([[X,4.84,Z],[X,4.84,-5.76],[8.15,4.84,-5.76],[8.15,4.1,-5.76]],.54);
+   for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,u=Math.sin(a),v=Math.cos(a);
+    box(X+1.53*u,3.64,Z+1.53*v,.085,.57,.16,steel,a);
+    if(i%4===2)post(X+u*1.5,2.09,Z+v*1.5,.15,2.53,.15,ink);
+    if(v<-.18)box(X+u*1.4,2.07,Z+v*1.4,.59,2.41,.054,'!#94be0b',a)
+   }
+   for(const d of [-1,1]){
+    const x=X+d*1.87;
+    pipe([[X+d*1.39,3.56,Z],[x,3.56,Z],[x,1.15,Z],[x+d*.44,1.15,Z],[x+d*.44,-.67,Z]],.29);
+    post(x,1.82,Z,.44,1.38,.44,acid);
+    for(const y of [1.13,2.51])post(x,y,Z,.54,.17,.54,steel);
+    box(6.6+d*1.06,.62,1.32,.52,1.21,.08,purple);
+    box(6.6+d*1.06,1.21,1.32,.65,.061,.14,yellow)
+   }
+   box(5.62,.39,0,.98,.85,1.09,ink);
+   box(5.55,.88,0,.98,.14,1.17,edge);
+   box(5.35,.61,.58,.31,.59,.056,acid);
+   box(5.12,.4,0,.06,.74,.72,acid);
+   shine(5.06,.4,.22,1.25,0xc3ff03);
+   box(6.6,.47,1.1,1.47,1.1,1,ink);box(6.6,.46,1.63,.93,.91,.08,acid);
+   for(let n=0;n<5;n++)box(6.6,.047*n,2.15-n*.11,1,.068,.14,steel);
+   shine(6.6,.5,1.68,1.7,0xbaff12);
   }
-  for(const d of [-1,1]){
-   const x=X+d*1.87;
-   pipe([[X+d*1.39,3.56,Z],[x,3.56,Z],[x,1.15,Z],[x+d*.44,1.15,Z],[x+d*.44,-.67,Z]],.29);
-   post(x,1.82,Z,.44,1.38,.44,acid);
-   for(const y of [1.13,2.51])post(x,y,Z,.54,.17,.54,steel);
-   box(6.6+d*1.06,.62,1.32,.52,1.21,.08,purple);
-   box(6.6+d*1.06,1.21,1.32,.65,.061,.14,yellow)
-  }
-  box(5.62,.39,0,.98,.85,1.09,ink);
-  box(5.55,.88,0,.98,.14,1.17,edge);
-  box(5.35,.61,.58,.31,.59,.056,acid);
-  box(5.12,.4,0,.06,.74,.72,acid);
-  shine(5.06,.4,.22,1.25,0xc3ff03);
-  box(6.6,.47,1.1,1.47,1.1,1,ink);box(6.6,.46,1.63,.93,.91,.08,acid);
-  for(let n=0;n<5;n++)box(6.6,.047*n,2.15-n*.11,1,.068,.14,steel);
-  shine(6.6,.5,1.68,1.7,0xbaff12);
   pipe([[-8.23,1.66,0],[-8.23,.42,0],[-9.55,.42,0]],.78);
   for(const [x,z,h] of [[2.7,-5.75,2.47],[5.1,-5.77,2.96],[8.15,-5.91,3.54],[-6.48,-7.77,1.98]]){
    for(const d of [-1,1])post(x-.64+.19*d,h*.55,z+.96,.05,h*1.15,.05,yellow);
@@ -1151,24 +1169,26 @@ function createWorld(){
     orb(x+.66*d+.63*t*Math.cos(j),-.72+1.3*t*(1-t),z+.66*(1-d)+.59*t*Math.sin(j),.105,'!#fbff94')
    }
   }
-  // Schwebender Mutant im Tank.
-  const x=7.3,h=1.69+.09*Math.sin(clock*1.8),z=.055,skin='#7da33c';
-  part('ball',x,h,z,1.48,1.46,1.24,skin);
-  orb(x-.15,h+.74,z+.21,.96,'#b3d552');
-  for(const d of [-1,1])orb(x-.15+d*.42,h+.79,z+.33,.26,skin);
-  for(const d of [-1,1]){
-   orb(x+d*.61,h+.37,z,.71,skin);
-   beam(x+d*.67,h+.34,z,x+d*.81,h-.15,z+.35,.5,skin);
-   beam(x+d*.81,h-.15,z+.35,x+d*.29,h+.11,z+.72,.4,'#b4ce41');
-   orb(x+d*.29,h+.11,z+.72,.44,'#c7dd56');
-   orb(x+d*.38,h-.32,z+.51,.57,skin);
-   orb(x-.15+d*.18,h+.79,z+.62,.24,'#243317');
-   orb(x-.15+d*.18,h+.8,z+.728,.12,'!#faff48')
-  }
-  box(x-.15,h+.53,z+.61,.36,.076,.075,'#354118');
-  for(let j=0;j<17;j++){
-   const t=(j*.32+clock*.27)%1,a=j*2.39;
-   orb(x+1.21*Math.sin(a),1+t*2.25,-.68+1.21*Math.cos(a),.05+.075*t,'!#edff81')
+  if(!hq){
+   // Schwebender Mutant im Tank.
+   const x=7.3,h=1.69+.09*Math.sin(clock*1.8),z=.055,skin='#7da33c';
+   part('ball',x,h,z,1.48,1.46,1.24,skin);
+   orb(x-.15,h+.74,z+.21,.96,'#b3d552');
+   for(const d of [-1,1])orb(x-.15+d*.42,h+.79,z+.33,.26,skin);
+   for(const d of [-1,1]){
+    orb(x+d*.61,h+.37,z,.71,skin);
+    beam(x+d*.67,h+.34,z,x+d*.81,h-.15,z+.35,.5,skin);
+    beam(x+d*.81,h-.15,z+.35,x+d*.29,h+.11,z+.72,.4,'#b4ce41');
+    orb(x+d*.29,h+.11,z+.72,.44,'#c7dd56');
+    orb(x+d*.38,h-.32,z+.51,.57,skin);
+    orb(x-.15+d*.18,h+.79,z+.62,.24,'#243317');
+    orb(x-.15+d*.18,h+.8,z+.728,.12,'!#faff48')
+   }
+   box(x-.15,h+.53,z+.61,.36,.076,.075,'#354118');
+   for(let j=0;j<17;j++){
+    const t=(j*.32+clock*.27)%1,a=j*2.39;
+    orb(x+1.21*Math.sin(a),1+t*2.25,-.68+1.21*Math.cos(a),.05+.075*t,'!#edff81')
+   }
   }
  }
  const locomotiveSmoke=[],yardMist=[];
@@ -1305,7 +1325,9 @@ function createWorld(){
   function B(x,y,z,w,h,l,col,t=0){box(...P(x,y,z),w,h,l,col,a,t)}
   function rod(x,y,z,u,v,w,r,col){beam(...P(x,y,z),...P(u,v,w),r,col)}
   function ball(x,y,z,r,col){orb(...P(x,y,z),r,col)}
-  B(0,.35,0,1.82,.22,5.59,ink);
+  if(!hq){
+   B(0,.35,0,1.82,.22,5.59,ink);
+  }
   for(const d of [-1,1]){
    B(d*1.21,.56,1.79,.4,.78,.42,slate);
    ball(d*1.21,1.23,1.79,.28,bone);
@@ -1315,49 +1337,53 @@ function createWorld(){
   for(let j=0;j<11;j++)B(0,.13,3+j*.31,1,.15,.15,wood);
   for(const d of [-1,1]){
    B(d*.34,.24,4.58,.075,.08,3.53,slate);
-   B(d*.76,.94,0,.11,.14,4.67,gold);
-   for(let j=-1;j<=2;j++){
-    const z=j*.91-.21;
-    rod(d*.57,.76,z,d*.84,.76,z,.81,ink);
-    rod(d*.85,.76,z,d*.91,.76,z,.63,gold);
-    rod(d*.92,.76,z,d*.94,.76,z,.48,teal)
+   if(!hq){
+    B(d*.76,.94,0,.11,.14,4.67,gold);
+    for(let j=-1;j<=2;j++){
+     const z=j*.91-.21;
+     rod(d*.57,.76,z,d*.84,.76,z,.81,ink);
+     rod(d*.85,.76,z,d*.91,.76,z,.63,gold);
+     rod(d*.92,.76,z,d*.94,.76,z,.48,teal)
+    }
+    rod(d*.96,.67,-1.23,d*.96,.67,1.73,.09,gold);
    }
-   rod(d*.96,.67,-1.23,d*.96,.67,1.73,.09,gold);
   }
-  B(0,1.08,0,1.96,.25,4.52,iron);
-  rod(0,1.91,-1.35,0,1.91,1.68,1.59,teal);
-  for(let i=0;i<6;i++)rod(0,1.91,-1.24+i*.57,0,1.91,-1.14+i*.57,1.69,i%2?gold:ink);
-  B(0,2.11,-1.58,1.88,2.04,1.46,iron);
-  for(const d of [-1,1]){
-   B(d*.96,2.47,-1.58,.055,.82,.96,green);B(d,2.47,-1.58,.09,.9,.085,ink);
-   B(d*.51,2.73,-.84,.58,.74,.05,green);
-   B(d*.57,3.39,-1.58,1.41,.13,1.89,teal,-d*.54);
-   B(d*.96,1.44,-1.91,.065,1.22,.46,red);
-   for(const z of [-2.4,-.78])rod(d*1.04,2.78,z,d*1.04,3.63,z,.06,gold)
+  if(!hq){
+   B(0,1.08,0,1.96,.25,4.52,iron);
+   rod(0,1.91,-1.35,0,1.91,1.68,1.59,teal);
+   for(let i=0;i<6;i++)rod(0,1.91,-1.24+i*.57,0,1.91,-1.14+i*.57,1.69,i%2?gold:ink);
+   B(0,2.11,-1.58,1.88,2.04,1.46,iron);
+   for(const d of [-1,1]){
+    B(d*.96,2.47,-1.58,.055,.82,.96,green);B(d,2.47,-1.58,.09,.9,.085,ink);
+    B(d*.51,2.73,-.84,.58,.74,.05,green);
+    B(d*.57,3.39,-1.58,1.41,.13,1.89,teal,-d*.54);
+    B(d*.96,1.44,-1.91,.065,1.22,.46,red);
+    for(const z of [-2.4,-.78])rod(d*1.04,2.78,z,d*1.04,3.63,z,.06,gold)
+   }
+   rod(0,2.37,1.01,0,3.51,1.01,.42,ink);
+   for(const y of [2.78,3.34,3.55])rod(0,y,1.01,0,y+.11,1.01,.59,gold);
+   // Totenkopf mit leuchtenden Augen, Zähnen und Schienenräumer.
+   part('ball',...P(0,2.08,1.89),1.85,1.56,1.09,bone,a);
+   B(0,1.41,2.08,1.39,.95,.53,ink);B(0,1.29,2.38,1.11,.58,.08,green);
+   for(const d of [-1,1]){
+    ball(d*.39,2.12,2.34,.61,ink);ball(d*.39,2.11,2.51,.39,green);
+    shine(...P(d*.39,2.11,2.7),1.04,0x93ff12);
+    B(d*.39,2.43,2.48,.76,.16,.13,bone,d*.3);
+    ball(d*.75,1.42,2.04,.22,amber);
+    B(d*.71,1.49,2.19,.17,.86,.23,bone)
+   }
+   ball(0,1.89,2.47,.24,ink);
+   for(let j=-3;j<=3;j++){
+    B(j*.158,1.66,2.44,.125,.23+(j%2===0?.12:0),.16,bone);
+    rod(j*.226,1,2.36,j*.32,.41,2.81,.099,slate)
+   }
+   for(const d of [-1,1]){
+    for(let n=0;n<3;n++)B(d*.92,1.84-n*.24,-1.44,.05,.085,.39,gold);
+    rod(d*.95,1.31,-.7,d*.95,1.31,1.56,.061,gold);
+    ball(d*.76,1.47,2.19,.17,amber)
+   }
+   B(0,.4,2.82,2.17,.12,.1,gold);shine(...P(0,1.21,2.53),1.47,0x91ff12);
   }
-  rod(0,2.37,1.01,0,3.51,1.01,.42,ink);
-  for(const y of [2.78,3.34,3.55])rod(0,y,1.01,0,y+.11,1.01,.59,gold);
-  // Totenkopf mit leuchtenden Augen, Zähnen und Schienenräumer.
-  part('ball',...P(0,2.08,1.89),1.85,1.56,1.09,bone,a);
-  B(0,1.41,2.08,1.39,.95,.53,ink);B(0,1.29,2.38,1.11,.58,.08,green);
-  for(const d of [-1,1]){
-   ball(d*.39,2.12,2.34,.61,ink);ball(d*.39,2.11,2.51,.39,green);
-   shine(...P(d*.39,2.11,2.7),1.04,0x93ff12);
-   B(d*.39,2.43,2.48,.76,.16,.13,bone,d*.3);
-   ball(d*.75,1.42,2.04,.22,amber);
-   B(d*.71,1.49,2.19,.17,.86,.23,bone)
-  }
-  ball(0,1.89,2.47,.24,ink);
-  for(let j=-3;j<=3;j++){
-   B(j*.158,1.66,2.44,.125,.23+(j%2===0?.12:0),.16,bone);
-   rod(j*.226,1,2.36,j*.32,.41,2.81,.099,slate)
-  }
-  for(const d of [-1,1]){
-   for(let n=0;n<3;n++)B(d*.92,1.84-n*.24,-1.44,.05,.085,.39,gold);
-   rod(d*.95,1.31,-.7,d*.95,1.31,1.56,.061,gold);
-   ball(d*.76,1.47,2.19,.17,amber)
-  }
-  B(0,.4,2.82,2.17,.12,.1,gold);shine(...P(0,1.21,2.53),1.47,0x91ff12);
   for(let j=0;j<32;j++){
    shine(0,0,0,1,0xb7bdca);
    const sprite=lights.children.at(-1);sprite.material.blending=T.NormalBlending;sprite.material.opacity=.39;locomotiveSmoke.push(sprite)
@@ -1498,60 +1524,64 @@ function createWorld(){
      part('ball',x+t*(X-x),.14,z+t*(Z-z),.52,.27,.32,sand,-d*a)
     }
    }
-   for(let j=0;j<4;j++)box(d*(1.26+j*.24),1.96,.29,.12,.11,.73,ink,0,-.17*d);
+   if(!hq){
+    for(let j=0;j<4;j++)box(d*(1.26+j*.24),1.96,.29,.12,.11,.73,ink,0,-.17*d);
+   }
    for(const [x,z] of [[8.79,-2],[6.79,6.56],[2.28,-6.8]]){
     for(let n=0;n<3;n++)part('stone',d*x+rand()*.63,.14,z+rand()*.59,.58,.47,.47,steel,rand()*3)
    }
   }
   // Abgeschrägte Betonpanzerung, Sehschlitze und gepanzerte Doppeltür.
-  const bunkerZ=-.32;
-  part('fort',0,.91,bunkerZ,5.38,1.9,4.37,'#5d5c58');
-  part('fort',0,1.91,bunkerZ,4.56,.23,3.59,cement);
-  post(0,2.11,-.61,2.02,.29,2.02,ink);
-  post(0,2.51,-.61,1.67,.67,1.67,'!#92df24');
-  for(let j=0;j<14;j++){
-   const a=j*Math.PI/7;
-   box(.836*Math.sin(a),2.52,-.61+.836*Math.cos(a),.087,.66,.095,steel,a)
-  }
-  post(0,2.91,-.61,1.91,.24,1.91,steel);
-  post(0,3.07,-.61,1.51,.112,1.51,'#3b3e40');
-  post(0,3.16,-.61,.64,.084,.64,cement);
-  shine(0,2.47,.21,2.3,0x71ed19);
-  for(const d of [-1,1]){
-   const a=d*.78;
-   for(let j=-1;j<=1;j++){
-    const X=1.77*d+j*.257,Z=1.03-d*j*.257;
-    box(X,.96,Z,.37,.67,.23,ink,a);
-    box(X+d*.093,.96,Z+.094,.251,.43,.037,green,a)
+  if(!hq){
+   const bunkerZ=-.32;
+   part('fort',0,.91,bunkerZ,5.38,1.9,4.37,'#5d5c58');
+   part('fort',0,1.91,bunkerZ,4.56,.23,3.59,cement);
+   post(0,2.11,-.61,2.02,.29,2.02,ink);
+   post(0,2.51,-.61,1.67,.67,1.67,'!#92df24');
+   for(let j=0;j<14;j++){
+    const a=j*Math.PI/7;
+    box(.836*Math.sin(a),2.52,-.61+.836*Math.cos(a),.087,.66,.095,steel,a)
    }
-   for(let j=0;j<3;j++){
-    box(d*.97,.31+j*.53,1.91,.32,.022,.03,ink);
-    box(d*(1.12+.32*j),1.98,1.12-j*.21,.27,.092,.17,rim,d*.58)
+   post(0,2.91,-.61,1.91,.24,1.91,steel);
+   post(0,3.07,-.61,1.51,.112,1.51,'#3b3e40');
+   post(0,3.16,-.61,.64,.084,.64,cement);
+   shine(0,2.47,.21,2.3,0x71ed19);
+   for(const d of [-1,1]){
+    const a=d*.78;
+    for(let j=-1;j<=1;j++){
+     const X=1.77*d+j*.257,Z=1.03-d*j*.257;
+     box(X,.96,Z,.37,.67,.23,ink,a);
+     box(X+d*.093,.96,Z+.094,.251,.43,.037,green,a)
+    }
+    for(let j=0;j<3;j++){
+     box(d*.97,.31+j*.53,1.91,.32,.022,.03,ink);
+     box(d*(1.12+.32*j),1.98,1.12-j*.21,.27,.092,.17,rim,d*.58)
+    }
+    box(d*.96,.88,1.67,.32,1.81,.46,cement);
+    box(d*.96,.85,1.92,.1,.76,.04,green);
+    box(d*.389,.81,1.82,.744,1.57,.14,'#413e34');
+    for(let j=0;j<4;j++)orb(d*.62,.26+j*.396,1.918,.079,rim);
+    beam(d*.99,1.69,1.72,d*.69,2.03,1.72,.34,cement);
+    box(d*1.28,2.14,-.24,.62,.34,.58,olive);
+    for(let n=0;n<3;n++)box(d*1.28,2.11+n*.071,.058,.42,.03,.044,ink)
    }
-   box(d*.96,.88,1.67,.32,1.81,.46,cement);
-   box(d*.96,.85,1.92,.1,.76,.04,green);
-   box(d*.389,.81,1.82,.744,1.57,.14,'#413e34');
-   for(let j=0;j<4;j++)orb(d*.62,.26+j*.396,1.918,.079,rim);
-   beam(d*.99,1.69,1.72,d*.69,2.03,1.72,.34,cement);
-   box(d*1.28,2.14,-.24,.62,.34,.58,olive);
-   for(let n=0;n<3;n++)box(d*1.28,2.11+n*.071,.058,.42,.03,.044,ink)
+   box(0,1.97,1.67,1.56,.31,.44,cement);
+   part('ball',0,1.09,1.97,1,.93,.34,bone);
+   for(const d of [-1,1])box(d*.209,1.11,2.131,.29,.198,.064,ink,0,d*.31);
+   orb(0,.91,2.137,.13,ink);
+   for(let n=-2;n<=2;n++)box(n*.112,.721,2.063,.09,.26,.119,bone);
+   box(0,.039,2.28,1.59,.076,.49,ink);
+   for(let j=-3;j<=3;j++)box(j*.207,.09,2.28,.107,.04,.5,'#f6b931',.36);
+   for(let n=0;n<8;n++){
+    const a=n*Math.PI/4;orb(.74*Math.sin(a),3.14,-.61+.74*Math.cos(a),.089,ink)
+   }
+   for(const d of [-1,1])beam(1.34+d*.18,2,-.91,1.34,3.84,-.91,.055,ink);
+   post(1.34,3.6,-.91,.047,1.78,.047,steel);orb(1.34,4.51,-.91,.096,'!#ff5340');
+   for(let j=0;j<4;j++)box(1.34,2.67+j*.35,-.91,.43-j*.054,.048,.048,steel);
+   post(-1.35,2.34,-.88,.085,.69,.085,ink);
+   part('ball',-1.35,2.77,-.88,.27,1.02,1.02,steel,.47,-.51);
+   beam(-1.35,2.77,-.88,-1.88,3.13,-.58,.045,ink)
   }
-  box(0,1.97,1.67,1.56,.31,.44,cement);
-  part('ball',0,1.09,1.97,1,.93,.34,bone);
-  for(const d of [-1,1])box(d*.209,1.11,2.131,.29,.198,.064,ink,0,d*.31);
-  orb(0,.91,2.137,.13,ink);
-  for(let n=-2;n<=2;n++)box(n*.112,.721,2.063,.09,.26,.119,bone);
-  box(0,.039,2.28,1.59,.076,.49,ink);
-  for(let j=-3;j<=3;j++)box(j*.207,.09,2.28,.107,.04,.5,'#f6b931',.36);
-  for(let n=0;n<8;n++){
-   const a=n*Math.PI/4;orb(.74*Math.sin(a),3.14,-.61+.74*Math.cos(a),.089,ink)
-  }
-  for(const d of [-1,1])beam(1.34+d*.18,2,-.91,1.34,3.84,-.91,.055,ink);
-  post(1.34,3.6,-.91,.047,1.78,.047,steel);orb(1.34,4.51,-.91,.096,'!#ff5340');
-  for(let j=0;j<4;j++)box(1.34,2.67+j*.35,-.91,.43-j*.054,.048,.048,steel);
-  post(-1.35,2.34,-.88,.085,.69,.085,ink);
-  part('ball',-1.35,2.77,-.88,.27,1.02,1.02,steel,.47,-.51);
-  beam(-1.35,2.77,-.88,-1.88,3.13,-.58,.045,ink)
  }
  function patrol(){
   watchPosts.forEach(([x,z],i)=>{
@@ -1622,25 +1652,27 @@ function createWorld(){
   }
   // Schädelportal mit leuchtenden Augen und Stollenschienen
   const cx=-6.43;
-  for(let i=0;i<18;i++)cliff(-8+rand()*2.9,-2.75+rand()*1.7,.72+rand()*1.29,1.53);
-  part('stone',cx,2,-1.05,3.42,3.45,2.77,'#dfad72');
-  part('stone',cx,2.75,-.72,2.84,1.92,2.21,'#ffd895');
-  part('ball',cx,.55,.13,1.97,1.98,.8,'#21152a');
-  for(const d of [-1,1]){
-   const x=cx+d*.69;
-   part('stone',x,2.32,.19,1.21,1.19,.67,iron,0,d*.28);
-   part('stone',x,2.32,.48,.84,.64,.19,green,0,d*.28);
-   shine(x,2.35,.61,1.95,0x82ff13);
-   part('stone',x,2.84,.39,1.39,.38,.48,bone,0,d*.32);
-   part('stone',cx+d*1.09,1.38,.05,.79,1.14,.91,'#efbd82');
-   box(cx+d*.95,.68,.49,.24,1.36,.26,wood);
-   lantern(cx+d*1.16,.68,.94);
-   for(let i=0;i<3;i++)box(cx+d*(.16+i*.32),1.44,.52,.28,.39+i*.05,.29,bone);
-   post(cx+d*1.59,1.36,-.65,.085,2.72,.085,iron);
-   box(cx+d*1.59,1.98,-.61,.54,1.13,.08,'#892699');
-   box(cx+d*1.59,2,-.55,.28,.28,.08,amber,0,.78)
+  if(!hq){
+   for(let i=0;i<18;i++)cliff(-8+rand()*2.9,-2.75+rand()*1.7,.72+rand()*1.29,1.53);
+   part('stone',cx,2,-1.05,3.42,3.45,2.77,'#dfad72');
+   part('stone',cx,2.75,-.72,2.84,1.92,2.21,'#ffd895');
+   part('ball',cx,.55,.13,1.97,1.98,.8,'#21152a');
+   for(const d of [-1,1]){
+    const x=cx+d*.69;
+    part('stone',x,2.32,.19,1.21,1.19,.67,iron,0,d*.28);
+    part('stone',x,2.32,.48,.84,.64,.19,green,0,d*.28);
+    shine(x,2.35,.61,1.95,0x82ff13);
+    part('stone',x,2.84,.39,1.39,.38,.48,bone,0,d*.32);
+    part('stone',cx+d*1.09,1.38,.05,.79,1.14,.91,'#efbd82');
+    box(cx+d*.95,.68,.49,.24,1.36,.26,wood);
+    lantern(cx+d*1.16,.68,.94);
+    for(let i=0;i<3;i++)box(cx+d*(.16+i*.32),1.44,.52,.28,.39+i*.05,.29,bone);
+    post(cx+d*1.59,1.36,-.65,.085,2.72,.085,iron);
+    box(cx+d*1.59,1.98,-.61,.54,1.13,.08,'#892699');
+    box(cx+d*1.59,2,-.55,.28,.28,.08,amber,0,.78)
+   }
+   peak(cx,1.94,.54,.49,.55,.31,iron);
   }
-  peak(cx,1.94,.54,.49,.55,.31,iron);
   for(let i=0;i<6;i++)box(cx,.04,.5+i*.18,.95,.08,.105,wood);
   for(let d of [-1,1])box(cx+d*.31,.1,.96,.06,.09,1.17,iron);
   // Lorenbahn
@@ -1748,23 +1780,25 @@ function createWorld(){
   }
   for(let x=-8;x<5;x++)ridge(x,-5.56,1.65,1.38+rand());
   // Funkgruft mit Spitzbogen und vereistem Giebel
-  hut(0,-4,4.52,2.4,1.24);
-  box(0,1,-3.38,2.68,2,1.74,steel);
-  part('pyramid',0,2.28,-3.38,3.27,1.05,2.4,blue);
-  for(let d of [-1,1]){
-   box(d*.77,2.3,-2.39,1.94,.18,.37,snow,0,-d*.52);
-   box(d*1.67,.82,-2.71,.56,1.64,.52,blue);
-   box(d*1.67,1.68,-2.71,.65,.15,.65,snow);
-   beacon(d*1.67,1.81,-2.71);
-   for(let j=0;j<7;j++)peak(d*(.14+j*.21),2.55-j*.12,-2.24,.105,.19+rand()*.38,.105,ice,0,Math.PI);
-   box(d*.53,.66,-2.44,.15,1.33,.16,blue);
-   beam(d*.54,1.28,-2.44,0,1.93,-2.44,.15,ice);
-   for(let j=0;j<3;j++)box(d*(.09+j*.15),.62,-2.47,.12,1.22,.11,'!#36ddc8')
+  if(!hq){
+   hut(0,-4,4.52,2.4,1.24);
+   box(0,1,-3.38,2.68,2,1.74,steel);
+   part('pyramid',0,2.28,-3.38,3.27,1.05,2.4,blue);
+   for(let d of [-1,1]){
+    box(d*.77,2.3,-2.39,1.94,.18,.37,snow,0,-d*.52);
+    box(d*1.67,.82,-2.71,.56,1.64,.52,blue);
+    box(d*1.67,1.68,-2.71,.65,.15,.65,snow);
+    beacon(d*1.67,1.81,-2.71);
+    for(let j=0;j<7;j++)peak(d*(.14+j*.21),2.55-j*.12,-2.24,.105,.19+rand()*.38,.105,ice,0,Math.PI);
+    box(d*.53,.66,-2.44,.15,1.33,.16,blue);
+    beam(d*.54,1.28,-2.44,0,1.93,-2.44,.15,ice);
+    for(let j=0;j<3;j++)box(d*(.09+j*.15),.62,-2.47,.12,1.22,.11,'!#36ddc8')
+   }
+   part('pyramid',0,1.52,-2.46,1,.75,.19,'!#55ffe1');
+   shine(0,.68,-2.08,2.23,0x3effcd);
+   orb(0,2.15,-2.37,.46,bone);
+   for(let d of [-1,1])orb(.092*d,2.19,-2.16,.11,dark);
   }
-  part('pyramid',0,1.52,-2.46,1,.75,.19,'!#55ffe1');
-  shine(0,.68,-2.08,2.23,0x3effcd);
-  orb(0,2.15,-2.37,.46,bone);
-  for(let d of [-1,1])orb(.092*d,2.19,-2.16,.11,dark);
   // Rot-weißer Gittermast
   function mast(x,h,z,k){
    for(let i=0;i<4;i++){
@@ -1778,10 +1812,14 @@ function createWorld(){
    }
    beacon(x,h+3.38*k,z)
   }
-  mast(0,2.24,-3.91,.91);
+  if(!hq){
+   mast(0,2.24,-3.91,.91);
+  }
   for(let d of [-1,1]){
-   for(let j=0;j<4;j++)box(d*(1.17+j*.29),1.46-j*.13,-2.61,.3,.22,.52,snow);
-   for(let j=0;j<5;j++)box(d*1.1,.12+j*.23,-2.46,.31,.2,.24,blue);
+   if(!hq){
+    for(let j=0;j<4;j++)box(d*(1.17+j*.29),1.46-j*.13,-2.61,.3,.22,.52,snow);
+    for(let j=0;j<5;j++)box(d*1.1,.12+j*.23,-2.46,.31,.2,.24,blue);
+   }
    pine(d*7.9,-1,1.71);
    pine(d*6.79,-2.17,1.43);
    ridge(d*7.83,0,1.13,1.62)
@@ -1886,52 +1924,56 @@ function createWorld(){
    for(let j=0;j<3;j++)orb(d*7,1.86-j*.2,-.68,.145,j?'#653a25':'!#ff3217');
    for(let j=0;j<5;j++)box(d*(3.13+j*.55),.14,2.77,.5,.31,.25,cement,.14);
    for(let j=0;j<5;j++)box(d*1.83,.13,-6+j*.53,.2,.29,.45,cement);
-   // Zwei Busse pro Flanke, mit Panzerplatten und Stahlspitzen
-   for(let j=0;j<2;j++){
-    const x=d*(2.24+j*.88),z=6.73+j*1.22;
-    box(x,.72,z,2.48,1.12,.91,j?'#a43929':'#de822b');
-    box(x,1.32,z,2.51,.13,.98,'#dec099');
-    box(x,.6,z+.47,2.47,.12,.06,bone);
-    for(let k=-3;k<=3;k++)box(x+k*.34,.97,z+.47,.29,.41,.06,'#221e2c');
-    for(let k of [-1,1])beam(x+k*.75,.25,z-.47,x+k*.75,.25,z+.51,.52,iron);
-    for(let k=0;k<6;k++){
-     const a=x+(k-2.5)*.43;
-     peak(a,1.55,z,.095,.46,.095,iron,0,rand()*.4-.2);
-     if(k%2===0)box(a,.49,z+.57,.43,1.03,.12,tarmac,0,rand()*.6-.3)
+   if(!hq){
+    // Zwei Busse pro Flanke, mit Panzerplatten und Stahlspitzen
+    for(let j=0;j<2;j++){
+     const x=d*(2.24+j*.88),z=6.73+j*1.22;
+     box(x,.72,z,2.48,1.12,.91,j?'#a43929':'#de822b');
+     box(x,1.32,z,2.51,.13,.98,'#dec099');
+     box(x,.6,z+.47,2.47,.12,.06,bone);
+     for(let k=-3;k<=3;k++)box(x+k*.34,.97,z+.47,.29,.41,.06,'#221e2c');
+     for(let k of [-1,1])beam(x+k*.75,.25,z-.47,x+k*.75,.25,z+.51,.52,iron);
+     for(let k=0;k<6;k++){
+      const a=x+(k-2.5)*.43;
+      peak(a,1.55,z,.095,.46,.095,iron,0,rand()*.4-.2);
+      if(k%2===0)box(a,.49,z+.57,.43,1.03,.12,tarmac,0,rand()*.6-.3)
+     }
     }
+    const a=1.52*d;
+    post(a,1.21,7.38,.14,2.56,.14,iron);
+    lantern(a,7.47,2.34);
+    post(d*2.83,1.25,6.87,.06,2.54,.06,gold);
+    box(d*3.2,2.22,6.87,.75,.49,.055,purple,0,d*.12);
+    box(d*1.55,.42,8.57,.93,.87,.19,iron);
+    for(let j=-1;j<=1;j++)box(d*1.55+j*.27,.42,8.68,.13,.81,.04,gold,0,-.36)
    }
-   const a=1.52*d;
-   post(a,1.21,7.38,.14,2.56,.14,iron);
-   lantern(a,7.47,2.34);
-   post(d*2.83,1.25,6.87,.06,2.54,.06,gold);
-   box(d*3.2,2.22,6.87,.75,.49,.055,purple,0,d*.12);
-   box(d*1.55,.42,8.57,.93,.87,.19,iron);
-   for(let j=-1;j<=1;j++)box(d*1.55+j*.27,.42,8.68,.13,.81,.04,gold,0,-.36)
   }
-  // Thron über dem Schädeltor
-  box(0,1.03,7.33,2.94,2.07,1.46,iron);
-  box(0,2.12,7.38,2.77,.14,1.44,gold);
-  box(0,2.57,7.81,.81,1.2,.36,'#aa164f');
-  box(0,2.32,8.15,.94,.2,.68,'#dc3566');
-  for(let d of [-1,1]){
-   post(d*.49,2.51,8.18,.13,.71,.13,gold);
-   orb(d*.49,2.91,8.18,.19,gold);
-   box(d*.97,2.67,7.84,.54,1.24,.39,purple,0,d*.17);
-   box(d*.62,3.3,7.98,1.42,.19,1.22,purple,0,-d*.24);
-   box(d*.62,3.36,8.61,1.42,.086,.07,gold,0,-d*.24)
+  if(!hq){
+   // Thron über dem Schädeltor
+   box(0,1.03,7.33,2.94,2.07,1.46,iron);
+   box(0,2.12,7.38,2.77,.14,1.44,gold);
+   box(0,2.57,7.81,.81,1.2,.36,'#aa164f');
+   box(0,2.32,8.15,.94,.2,.68,'#dc3566');
+   for(let d of [-1,1]){
+    post(d*.49,2.51,8.18,.13,.71,.13,gold);
+    orb(d*.49,2.91,8.18,.19,gold);
+    box(d*.97,2.67,7.84,.54,1.24,.39,purple,0,d*.17);
+    box(d*.62,3.3,7.98,1.42,.19,1.22,purple,0,-d*.24);
+    box(d*.62,3.36,8.61,1.42,.086,.07,gold,0,-d*.24)
+   }
+   orb(0,3.53,8.61,.21,gold);
+   part('stone',0,1.54,8.16,2.87,2.11,1.41,'#dfba80');
+   box(0,.54,8.37,1.33,1.11,.47,'#162220');
+   for(let d of [-1,1]){
+    part('stone',d*.57,1.62,8.67,1.02,.92,.44,iron,0,d*.35);
+    part('stone',d*.57,1.62,8.87,.69,.52,.23,green,0,d*.35);
+    shine(d*.57,1.62,9.02,1.42,0x88ff00);
+    part('stone',d*.68,2.02,8.64,1.28,.37,.45,bone,0,d*.36);
+    for(let j=0;j<3;j++)box(d*(.115+j*.23),.91,8.71,.21,.33+rand()*.2,.21,bone)
+   }
+   peak(0,1.35,8.83,.44,.51,.21,iron);
+   shine(0,.36,8.78,2.27,0x86ff00);
   }
-  orb(0,3.53,8.61,.21,gold);
-  part('stone',0,1.54,8.16,2.87,2.11,1.41,'#dfba80');
-  box(0,.54,8.37,1.33,1.11,.47,'#162220');
-  for(let d of [-1,1]){
-   part('stone',d*.57,1.62,8.67,1.02,.92,.44,iron,0,d*.35);
-   part('stone',d*.57,1.62,8.87,.69,.52,.23,green,0,d*.35);
-   shine(d*.57,1.62,9.02,1.42,0x88ff00);
-   part('stone',d*.68,2.02,8.64,1.28,.37,.45,bone,0,d*.36);
-   for(let j=0;j<3;j++)box(d*(.115+j*.23),.91,8.71,.21,.33+rand()*.2,.21,bone)
-  }
-  peak(0,1.35,8.83,.44,.51,.21,iron);
-  shine(0,.36,8.78,2.27,0x86ff00);
   box(0,-.038,10.6,6,.06,8.2,tarmac);
   box(1,-.04,-8.5,1.52,.07,4,tarmac);
   for(let j=0;j<4;j++)box(1,.01,-7-j*.78,.09,.019,.39,bone);
@@ -1958,7 +2000,35 @@ function createWorld(){
    }
   }
  }
+ // x, z, Maßstab, Drehung, Bodenhöhe. Die Wege enden jeweils vor dem Portal.
+ const plots=[[0,0,.62],[-5,-6.45,.98],[5,-4.65,1.26],[2.46,9.5,1,0,-.17],
+  [0,-5.24,1.31],[0,-5.16,1.44],[7.3,-.48,1.25],[6.5,2.45,1,-.455,.14],
+  [0,-.32,1.24],[-6.43,-1,1.08],[0,-3.85,1.08],[0,7.36,1.29]];
+ const bases=[];
+ let hq=null;
+ async function loadBase(i,encoded){
+  const {scene:model}=await parseModel(encoded);
+  const [x,z,k,angle=0,y=0]=plots[i];
+  model.scale.setScalar(k);model.position.set(x,y,z);model.rotation.y=angle;
+  model.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});
+  bases[i]=model
+ }
+ function moveBase(){
+  if(!hq)return;
+  if(mission===1)hq.getObjectByName('Herz').scale.setScalar(1+.085*Math.max(0,Math.sin(clock*5))**5);
+  if(mission===3){hq.position.y=-.17+.053*Math.sin(clock*1.35);hq.rotation.x=.021*Math.cos(clock*1.35)}
+  if(mission===6)hq.getObjectByName('Mutant').position.y=2.14+.09*Math.sin(clock*1.8);
+  if(mission===10)orb(0,5.63,-4.44,.32,Math.sin(clock*4)>.22?'!#ff3333':'#931329');
+  if(mission===11)for(const d of [-1,1]){
+   const h=.74+.14*Math.sin(clock*6+d);
+   peak(d*1.99,4.36+h*.46,6.56,.54,h,.55,'!#ff641c',0,.17*d);
+   peak(d*1.99,4.36+h*.26,6.7,.34,h*.68,.32,'!#ffe349')
+  }
+ }
  function rebuild(){
+  if(hq)scene.remove(hq);
+  hq=bases[mission]||null;
+  if(hq)scene.add(hq);
   clear(scenery);lights.clear();seed=749+mission;texture.needsUpdate=true;
   water.visible=mission===3;meadow.visible=!water.visible&&mission!==1;
   chemicalScene.visible=mission===6;fumes.length=0;
@@ -2012,7 +2082,8 @@ function createWorld(){
    }
    box(x-.33,1.23,z,.13,.15,1.35,dark)
   }
-  crypt(baseX,baseY);commit()
+  if(!hq)crypt(baseX,baseY);
+  commit()
  }
 
  const crew=[];
@@ -2225,6 +2296,8 @@ function createWorld(){
    jobs.push([key==='limo'?'Dienstwagen':enemyBook[key][0],()=>loadCharacter(key,encoded)])
   }
   delete window.enemyGLB;
+  (window.hqGLB||[]).forEach((encoded,i)=>jobs.push(['Hauptquartier '+(i+1),()=>loadBase(i,encoded)]));
+  delete window.hqGLB;
   modelNames.forEach((name,i)=>{
    if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name)])
   });
@@ -2367,6 +2440,7 @@ function createWorld(){
   for(let i=0;i<2;i++)for(const mesh of Object.values(wards[i]))mesh.visible=mission===1&&(i?B<.02:A>-.02);
   const rimVisible=[A>-.12,B>-.15,B<.15,A<-.12||Math.abs(B)<.13];
   for(let i=0;i<4;i++)for(const mesh of Object.values(townRim[i]))mesh.visible=mission===4&&rimVisible[i];
+  moveBase();
   if(mission===11)borderMotion();
   if(mission===10)radioMotion();
   if(mission===9)quarryMotion();

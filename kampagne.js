@@ -229,6 +229,7 @@ const firstWinBrains=[100,140,160,180,200,220,240,260,280,300,320,350];
 const missionHealth=[1,1.12,1.26,1.41,1.57,1.75,1.96,2.12,2.20,2.44,2.60,2.76];
 function healthScale(w,boss){
  if(boss)return 1+mission*.16;
+ if(mission===1)return missionHealth[1]*1.2;
  if(w>=15&&mission===9)return missionHealth[mission]*.87;
  if(w>=15&&mission===10)return missionHealth[mission]*1.04;
  return missionHealth[mission]
@@ -261,10 +262,11 @@ function enemyStats(k,w){
 function planWaves(){
  return Array.from({length:WAVE_COUNT},(_,i)=>{
   let w=i+1,size=10+w*2+mission;
+  if(mission===1)size=Math.round(size*.8);
   const group=Array.from({length:size},(_,index)=>{
    let k=w>=3&&index===Math.floor(size/2)?'ice':roster[(index+i)%roster.length];
-   // Krankenhaus: ab Welle 15 nur noch ein Sanitäter je zwei Durchläufe.
-   if(mission===1&&w>=15&&k==='medic'&&Math.floor(index/roster.length)%2===1)k='basic';
+   // Krankenhaus: pro neun Plätzen höchstens ein Sanitäter.
+   if(mission===1&&k==='medic'&&Math.floor(index/roster.length)%3!==0)k='basic';
    let track=routes[(index+i)%routes.length];
    return {...enemyStats(k,w),track}
   });
@@ -284,7 +286,7 @@ function brief(){
  foes.innerHTML=list.map(k=>{
   let all=wavePlan.flat().filter(m=>m.kind===k),first=all[0],last=all.at(-1),d=first.defense;
   let stats='<span>Leben <b>'+first.max+(last.max===first.max?'':'–'+last.max)+'</b></span><span>Angriff <b>'+first.attack+'</b></span><span>Verteidigung <b>'+(d?d.percent+' % '+d.name:'0 %')+'</b></span>';
-  return '<article><div class="enemy"><img src="'+enemyIcon(k).src+'" alt=""><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===11?enemyBook[k][1].replace('zur Gruft','zur Stadtfestung').replace('Gruftpunkte','Lebenspunkte'):mission===10?enemyBook[k][1].replace('zur Gruft','zur Funkgruft').replace('Gruftpunkte','Lebenspunkte'):mission===9?enemyBook[k][1].replace('zur Gruft','zur Schädelmine').replace('Gruftpunkte','Lebenspunkte'):mission===8?enemyBook[k][1].replace('zur Gruft','zum Bunker').replace('Gruftpunkte','Bunkerpunkte'):mission===7?enemyBook[k][1].replace('zur Gruft','zur Geisterlok').replace('Gruftpunkte','Lebenspunkte'):mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
+  return '<article><div class="enemy"><img src="'+enemyIcon(k).src+'" alt=""><div><h3>'+enemyBook[k][0]+' <em>× '+all.length+'</em></h3>'+ (mission===1&&k==='medic'?'Heilt nahe Verbündete um 5 LP pro Sekunde. Mehrere Sanitäter verstärken die Heilung nicht.':mission===11?enemyBook[k][1].replace('zur Gruft','zur Stadtfestung').replace('Gruftpunkte','Lebenspunkte'):mission===10?enemyBook[k][1].replace('zur Gruft','zur Funkgruft').replace('Gruftpunkte','Lebenspunkte'):mission===9?enemyBook[k][1].replace('zur Gruft','zur Schädelmine').replace('Gruftpunkte','Lebenspunkte'):mission===8?enemyBook[k][1].replace('zur Gruft','zum Bunker').replace('Gruftpunkte','Bunkerpunkte'):mission===7?enemyBook[k][1].replace('zur Gruft','zur Geisterlok').replace('Gruftpunkte','Lebenspunkte'):mission===6?enemyBook[k][1].replace('zur Gruft','zum Mutantentank').replace('Gruftpunkte','Lebenspunkte'):mission===5?enemyBook[k][1].replace('zur Gruft','zum Rathaus').replace('Gruftpunkte','Lebenspunkte'):mission===4?enemyBook[k][1].replace('zur Gruft','zum Herrenhaus').replace('Gruftpunkte','Lebenspunkte'):mission===2?enemyBook[k][1].replace('zur Gruft','zum Zombie-Generator').replace('Gruftpunkte','Generatorpunkte'):mission===1?enemyBook[k][1].replace('zur Gruft','zur Notaufnahme'):mission===3?enemyBook[k][1].replace('zur Gruft','zum Geisterschiff'):enemyBook[k][1])+(k==='boss'&&mission===11?' Fährt im gepanzerten Dienstwagen.':'')+'<div class="stats">'+stats+'</div></div></div></article>'
  }).join('');
  foes.scrollTop=0;
  if(!$('brief').open)$('brief').showModal()

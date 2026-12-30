@@ -18,7 +18,7 @@ module.exports=function figure(simple=false){
    vec.fromBufferAttribute(g.attributes.position,i).applyMatrix4(m);a.p.push(...vec.toArray());
    vec.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(nm);a.n.push(...vec.toArray());
    const tone=.84+.16*vec.y;
-   a.c.push(...col.toArray().map(c=>Math.round(c*tone*255)),255)
+   a.c.push(...col.toArray().map(c=>Math.min(255,Math.round(c*tone*255))),255)
   }
   for(let i=0;i<(g.index?.count??g.attributes.position.count);i++)a.indices.push(base+(g.index?g.index.getX(i):i))
  }
@@ -56,7 +56,9 @@ module.exports=function figure(simple=false){
  }
  for(const [i,p] of parts.entries())if(p.p.length){
   const attributes={POSITION:accessor(p.p,'VEC3',5126,true),NORMAL:accessor(p.n,'VEC3'),COLOR_0:accessor(p.c,'VEC4',5121)};
-  nodes[i].mesh=scene.meshes.push({primitives:[{attributes,indices:accessor(p.indices,'SCALAR',5123),material:0}]})-1
+  let material=0;
+  if(p.glass)material=scene.materials.push({name:'Glas',alphaMode:'BLEND',pbrMetallicRoughness:{baseColorFactor:[1,1,1,.29],metallicFactor:.1,roughnessFactor:.22}})-1;
+  nodes[i].mesh=scene.meshes.push({primitives:[{attributes,indices:accessor(p.indices,'SCALAR',5123),material}]})-1
  }
  for(const [clip,duration] of Object.entries(clips)){
   const channels=[],samplers=[],times=Array.from({length:17},(_,j)=>duration*j/16);
@@ -73,6 +75,7 @@ module.exports=function figure(simple=false){
   }
   scene.animations.push({name:clip,channels,samplers})
  }
+ if(!scene.animations.length)delete scene.animations;
  scene.buffers=[{byteLength:offset}];
  const json=Buffer.from(JSON.stringify(scene)),length=(json.length+3)&~3;
  const header=Buffer.alloc(20+length+8,32);

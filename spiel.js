@@ -618,6 +618,7 @@ function finish(){
  showBreaches();
  showTowerStats();
  $('end').showModal();
+ playResultSound(hp>0);
  $('end').scrollTop=0
 }
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -725,7 +726,7 @@ const lifeBefore=m.life;
 m.life-=Math.round(damage(g)*(m.phase==='shield' ? 0.4 : 1)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
 *(g.i===6?[1,1.3,1.65,2][rank(1,4)]:1)
 *(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1));
-if(config.numbers){if(damageLabels.length>=60)damageLabels.shift();damageLabels.push({x:m.x,y:m.y,t:clock,value:Math.round(lifeBefore-Math.max(0,m.life))})}
+if(config.numbers){if(damageLabels.length>=60)damageLabels.shift();damageLabels.push({x:m.x,y:m.y,t:clock,color,value:Math.round(lifeBefore-Math.max(0,m.life))})}
 if(tower(g.i))towerStats[g.i].damage+=lifeBefore-Math.max(0,m.life);
 if(m.kind==='boss'&&m.life>0)callGuards(m);
 if(g.i===8&&rank(1,5))m.slow=Math.max(m.slow,[0,.7,1.4,2][rank(1,5)]);
@@ -921,11 +922,12 @@ else{r(-5,-62,10,35,stone);for(let j=0;j<3;j++)e(0,-36-j*9,15-j*2,4,col);e(0,-64
 if(i>=7)skull(0,-20,'#fff2c4')}
 
 c.restore()}
+const upgradeSpace=g=>canUpgrade(g)?18:0;
 function towerBadge(g){
  const height=g.i===0||g.i===7?1.38:1.67;
  const [x,y]=proj(g.x,g.y,height);
  const bottom=g.i===catcher?productionBox(g).top:y;
- return {x:Math.max(18,Math.min(W-18,x)),top:Math.max(2,bottom-19)}
+ return {x:Math.max(18,Math.min(W-18,x)),top:Math.max(2+upgradeSpace(g),bottom-19)}
 }
 function towerStars(g){
  const limit=xpLimit(g),{x,top}=towerBadge(g);
@@ -965,7 +967,7 @@ function drawFrost(g){
 function upgradeArrow(g){
  const {x,top}=towerBadge(g),r=6;
  c.save();
- c.translate(x+(x+32>W?-24:24),top+8.5);
+ c.translate(x,top-10);
  c.scale(r,r);
  c.beginPath();c.moveTo(0,-1);c.lineTo(1,.1);c.lineTo(.42,.1);c.lineTo(.42,.95);
  c.lineTo(-.42,.95);c.lineTo(-.42,.1);c.lineTo(-1,.1);c.closePath();
@@ -1029,7 +1031,8 @@ function gateLayout(){
   reserve(x-r,y-2*S,2*r,2*S+Math.max(18,r*.68))
   if(!g.work&&tower(g.i)){
    const badge=towerBadge(g);
-   reserve(badge.x-31,badge.top,62,17)
+   const extra=upgradeSpace(g);
+   reserve(badge.x-17,badge.top-extra,34,17+extra)
   }
   if(!g.work&&(isProducer(g)||g.i===catcher)){
    const {left,top,width,height}=productionBox(g);
@@ -1621,7 +1624,7 @@ function badgeIcon(id){
 function productionBox(g){
  const [x,y]=proj(g.x,g.y,g.i===3?2.45:g.i===catcher?1.69:1.55);
  const width=g.i===prison?46:g.i===catcher?40:32,height=17;
- return {left:Math.max(2,Math.min(W-width-2,x-width/2)),top:Math.max(g.i===catcher?21:2,y-height-2),width,height}
+ return {left:Math.max(2,Math.min(W-width-2,x-width/2)),top:Math.max(g.i===catcher?21+upgradeSpace(g):2,y-height-2),width,height}
 }
 function drawProduction(g){
  const {left,top,width,height}=productionBox(g);
@@ -1789,8 +1792,9 @@ if(t==='GRUFT'){
 c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#141827';c.strokeText(t,u,v);c.fillStyle=color;c.fillText(t,u,v)}
 if(config.numbers){
  while(damageLabels.length&&clock-damageLabels[0].t>.72)damageLabels.shift();
- c.save();c.fillStyle='#ffdc89';c.strokeStyle='#111728';c.lineWidth=3;c.textAlign='center';
+ c.save();c.strokeStyle='#111728';c.lineWidth=3;c.textAlign='center';
  for(const hit of damageLabels){
+  c.fillStyle=hit.color;
   const age=(clock-hit.t)/.72,[x,y]=proj(hit.x,hit.y,1.45+age*.75);
   c.globalAlpha=1-age*age;c.strokeText(hit.value,x,y);c.fillText(hit.value,x,y)
  }

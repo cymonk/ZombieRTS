@@ -2275,6 +2275,10 @@ function createWorld(){
  let prior=null;
  function draw(){
   if(prior!==routes){prior=routes;rebuild()}
+  renderer.shadowMap.enabled=config.shadows;
+  for(const group of [fumes,locomotiveSmoke,yardMist,dust]){
+   for(const sprite of group)sprite.visible=config.particles
+  }
   water.material.uniforms.time.value=clock;
   if(canvas.width!==cv.width||canvas.height!==cv.height)renderer.setSize(cv.width,cv.height,false);
   const x=(-panX*A-panY*B/.62)/S,z=(panX*B-panY*A/.62)/S;
@@ -2296,7 +2300,7 @@ function createWorld(){
   if(mission===1)clinicMotion();
   if(mission===2)stationMotion();
   // Die Tiefenprüfung hält Gebäude vor der Tormarkierung sichtbar.
-  const upcoming=wave===0||wait>0;
+  const upcoming=wave===0||wait>=0;
   for(const track of routes){
    const [gx,gz]=route[track[0]];
    const boss=upcoming&&wavePlan[wave].some(m=>m.boss&&m.track[0]===track[0]);
@@ -2314,5 +2318,5 @@ function createWorld(){
   for(let m of mobs)actor(m);
   workers.forEach(worker);commit();if(meadow.visible)vegetation();renderer.render(scene,camera)
  }
- return {draw,shotOrigin,heights,preload}
+ return {draw,shotOrigin,heights,preload,refreshGround(){texture.needsUpdate=true}}
 }

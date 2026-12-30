@@ -42,7 +42,7 @@ function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===0?7:6).
 let data=freshSave(),mission=0,tab=0,branch=0,bones,workers,earned,total,production,storageError=false;
 $('wipe').onclick=()=>{
  if(!confirm('Gesamten Spielstand zurücksetzen? Alle Brains, Forschungen, Missionssiege und das laufende Gefecht gehen unwiderruflich verloren.'))return;
- data=freshSave();storageError=false;save();
+ settings.close();data=freshSave();storageError=false;save();
  angle=aim=.51;hover=drag=null;clock=0;
  reset();city(0);
  $('nodes').scrollTop=0;
@@ -325,6 +325,7 @@ function updateResearchBadges(){
  mark($('town'),totalReady);mark($('research'),totalReady)
 }
 function city(i=branch){
+(i<0?document.querySelector('#panel .row'):$('sky')).append($('cityGear'));
 $('city').classList.toggle('campaign',i<0);
 branch=i;if(!$('city').open)$('city').showModal();
 $('houses').innerHTML=[...labs,'Gefängnis'].map((name,j)=>{
@@ -344,10 +345,10 @@ if(i===3)return custodyTree();
 if(i<0){
 $('intro').textContent='Kampagne · '+data.won.length+' / 12 gewonnen · Jeder Sieg öffnet die nächste Mission.';
 nodes.innerHTML=missions.map(([n,t,d],j)=>{
-const won=data.won.includes(j);
-const state=won?'✓ Erneut spielen':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':!unlocked(j)?'Referenz spielen':'Starten';
+const won=data.won.includes(j),locked=!unlocked(j);
+const state=locked?'🔒 Gesperrt':j===mission&&!done&&(guns.length||wave)?'Fortsetzen':won?'✓ Erneut spielen':'Starten';
 const number=String(j+1).padStart(2,'0');
-return '<button class="missionCard '+(!won?'available':'')+'" onclick="launch('+j+')"><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen'+(won?'':' · +'+firstWinBrains[j]+' Brains')+'</small></button>'}).join('');
+return '<button class="missionCard '+(!locked&&!won?'available':'')+'" '+(locked?'disabled':'onclick="launch('+j+')"')+'><img src="Missionskonzepte/'+number+'-'+n+'.png" alt=""><span>'+state+'</span><em>'+number+' · '+n+'</em><small>'+t+' · '+gateText(j)+' · '+WAVE_COUNT+' Wellen'+(won?'':' · +'+firstWinBrains[j]+' Brains')+'</small></button>'}).join('');
 if(!done)nodes.querySelector('.available')?.scrollIntoView({block:'nearest'});return}
 $('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
 const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
@@ -365,7 +366,7 @@ function buy(i,j){
  data.research[i][j]++;data.brains-=cost;save();cards(tab,pick);city(i)
 }
 function launch(j){
-if(!missions[j])return;
+if(!missions[j]||!unlocked(j))return;
 if(j===mission&&!done){$('city').close();if(!wave)brief();return}
 if(!done&&(wave||guns.length)&&!confirm('Aktuelles Gefecht beenden? Brains bleiben erhalten.'))return;
 data.mission=j;save();reset(j);$('city').close();brief()}
@@ -479,7 +480,7 @@ placedByType.fill(0);selectedTower=null;guns=[];mobs=[];fx=[];money=mission===11
 workers=[0,1].map(i=>({x:baseX,y:baseY,phase:i*8,clip:2,heading:0}));
 assignHomes();
 for(const w of workers)Object.assign(w,w.home);
-wait=-1;paused=false;done=next<0&&chosen==null;$('reset').disabled=done;speed=1;expiry=0;cards(0);$('end').close();ui()}
+wait=-1;paused=false;done=next<0&&chosen==null;$('reset').disabled=done;speed=config.speed;damageLabels.length=0;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
 function valid(x,y,i){
@@ -525,7 +526,7 @@ function assignHomes(){
  })
 }
 function jobs(dt){
-if(wave)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
+if(wave&&wait!==0)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
 let target=w.job||w.home,gap=w.job?(w.job.i===3?1.12:.64):0;
@@ -545,13 +546,13 @@ if(clip===0){
  w.x+=(target.x-w.x)*travel/d;w.y+=(target.y-w.y)*travel/d
 }else if(w.job){
  if(d<.1&&(mission<1)){w.x-=gap;w.heading=Math.PI/2}
- if((w.job.work-=dt)<=0){w.job.work=0;w.job=null}
+ if((w.job.work-=dt)<=0){w.job.work=0;w.job=null;playCue(670)}
 }else w.heading=0
 }
-if(wave&&(production+=dt)>=productionPeriod){production-=productionPeriod;for(let g of guns)if(!g.work){
+if(wave&&wait!==0&&(production+=dt)>=productionPeriod){production-=productionPeriod;for(let g of guns)if(!g.work){
 if(g.i===3)money+=output(3);if(g.i===4)bones+=output(4)}}}
 function start(){if(done||count||mobs.length||wave>=total)return;
-if(wait>0)money+=Math.ceil(wait);wave++;count=wavePlan[wave-1].length;wait=-1;spawn=0;paused=false}
+if(wait>0)money+=Math.ceil(wait);playCue(320);wave++;count=wavePlan[wave-1].length;wait=-1;spawn=0;paused=false}
 function showTowerStats(){
  const body=$('towerReport').tBodies[0];
  body.replaceChildren();
@@ -682,9 +683,11 @@ function bossPhase(m){
  return ''
 }
 function step(dt){
-if(paused||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open)return;jobs(dt);
+if(settings.open||paused||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open)return;
+if(wait===0){if(config.autoWave)start();else jobs(dt);return}
+jobs(dt);
 clock+=dt;
-if(wait>=0&&(wait-=dt)<=0)start();
+if(wait>0&&(wait-=dt)<=0){wait=0;if(config.autoWave)start()}
 if(count&&(spawn-=dt)<=0){
 spawnEnemy()}
 let units=advanceUnits(dt);
@@ -712,7 +715,7 @@ if((g.cd-=dt*(mobs.some(m=>m.jammer&&m.life>0&&dist(m,g)<=2)?.55:1))>0)continue;
 let [, ,color,,range,delay,dmg]=types[g.i],targets=mobs.filter(m=>m.life>0&&dist(m,g)<=towerRange(g));
 if(g.unit)targets.sort((a,b)=>dist(a,g)-dist(b,g));
 let first=targets[0];if(!first)continue;
-g.cd=delay*((g.i===0||g.i===7)?[1,.92,.84,.75][rank(0,5)]:1);let last=g;g.shots=(g.shots||0)+1;
+g.cd=delay*((g.i===0||g.i===7)?[1,.92,.84,.75][rank(0,5)]:1);let last=g;g.shots=(g.shots||0)+1;playCue(g.i===2||g.i===9?820:170);
 const bonus=g.i===0&&rank(0,0)&&g.shots%(4-rank(0,0))===0?1:0;
 const hits=g.i===1||g.i===8?mobs.filter(m=>m.life>0&&dist(m,first)<(g.i===8?blastRadius(g.tier):1.2)):targets.slice(0,targetCount(g)+bonus);
 for(let m of hits){
@@ -720,6 +723,7 @@ const lifeBefore=m.life;
 m.life-=Math.round(damage(g)*(m.phase==='shield' ? 0.4 : 1)*(m.defense?.types.includes(g.i)?(100-m.defense.percent)/100:1)
 *(g.i===6?[1,1.3,1.65,2][rank(1,4)]:1)
 *(m.truck&&(g.i===2||g.i===9)?[1,1.15,1.3,1.5][rank(2,5)]:1));
+if(config.numbers){if(damageLabels.length>=60)damageLabels.shift();damageLabels.push({x:m.x,y:m.y,t:clock,value:Math.round(lifeBefore-Math.max(0,m.life))})}
 if(tower(g.i))towerStats[g.i].damage+=lifeBefore-Math.max(0,m.life);
 if(m.kind==='boss'&&m.life>0)callGuards(m);
 if(g.i===8&&rank(1,5))m.slow=Math.max(m.slow,[0,.7,1.4,2][rank(1,5)]);
@@ -763,7 +767,7 @@ updateBossHud();
 updateCards();
 let lack=pick==null?'':missing(pick);
 $('info').className=lack?'lack':'';
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':wait===0?'Nächste Welle · Leertaste':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':wait===0?'Bereit · Welle mit Leertaste starten':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);
 if(['info','hint','go','msg'].includes(id))buildLabel(el,String(val));
 else if(el.textContent!==String(val))el.textContent=val}
@@ -870,9 +874,9 @@ if(!o.boss)p(gold,-25,-10,25,-10,31,2,-31,2);else r(-6,-14,12,5,'#ff473b')}
 if(o.shield)p('#839ab7',0,-24,18,-26,17,-8,9,-2,0,-8);
 if(o.unit){
  if(o.hit>0)e(0,-24,21,24,'#ff453999',0);
- c.fillStyle=ink;c.fillRect(-18,-62,36,7);c.fillStyle=lime;c.fillRect(-17,-61,34*o.life/o.max,5)
+ if(config.bars){c.fillStyle=ink;c.fillRect(-18,-62,36,7);c.fillStyle=lime;c.fillRect(-17,-61,34*o.life/o.max,5)}
 }
-if(!z&&!o.portrait){let h=o.boss?-67:-56;c.fillStyle=ink;c.fillRect(-15,h,30,5);c.fillStyle=o.slow>0&&!o.suit?lime:'#ff7869';c.fillRect(-14,h+1,28*Math.max(0,o.life/o.max),3)}
+if(config.bars&&!z&&!o.portrait){let h=o.boss?-67:-56;c.fillStyle=ink;c.fillRect(-15,h,30,5);c.fillStyle=o.slow>0&&!o.suit?lime:'#ff7869';c.fillRect(-14,h+1,28*Math.max(0,o.life/o.max),3)}
 }else if(o.tree){
 r(-4,-38,8,38,'#73484e');for(let j=0;j<3;j++){c.translate(0,-18);let w=26-j*4;p(['#133c43','#17605c','#28857a'][j],-w,-10,2,-54,w,-10,6,-16,0,-9);p('#123044',2,-50,w,-10,5,-16)}
 }else if(o.grave){c.rotate(x*.025);r(-12,-28,24,28,stone);e(0,-28,12,9,stone);r(-2,-30,4,22,ink);r(-7,-24,14,4,ink);r(-16,-6,32,7,'#4e5268')}
@@ -985,13 +989,13 @@ function drawEnemyIcon(ctx,kind,x,y,size){
 }
 const enemyHits=[];
 function enemyAt(e){
- if(wave&&wait<=0)return;
+ if(wave&&wait<0)return;
  const rect=cv.getBoundingClientRect();
  const x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
  return enemyHits.find(b=>Math.abs(x-b.cx)<=b.width/2&&Math.abs(y-b.cy)<=b.height/2)
 }
 function showEnemyInfo(hit){
- if((wave&&wait<=0)||wave!==hit.wave||done)return;
+ if((wave&&wait<0)||wave!==hit.wave||done)return;
  const {kind,gate}=hit;
  const enemy=wavePlan[wave].find(m=>m.kind===kind&&m.track===routes[gate]);
  if(!enemy)return;
@@ -1093,7 +1097,7 @@ function drawCountdown(preview,place){
   c.font='bold 12px system-ui';c.fillStyle='#fff5df';
   c.fillText('Tor '+(i+1)+' · '+count+' Gegner',mid,top+14,width-8);
   c.fillStyle=boss?'#ffe4b2':'#c6f4a3';
-  const startInfo=wave===0?' · Start mit Leertaste':' in '+Math.ceil(wait)+' s';
+  const startInfo=wave===0?' · Start mit Leertaste':wait===0?' · Leertaste':' in '+Math.ceil(wait)+' s';
   c.fillText('Welle '+(wave+1)+'/'+total+startInfo,mid,top+30,width-8);
   if(boss)c.fillText('⚠ Boss · '+enemyBook[boss.kind][0],mid,top+47,width-8);
   const offset=top+(boss?51:33),cw=(width-4)/cols;
@@ -1472,7 +1476,7 @@ function clinicGround(ctx,random){
 }
 function prepareGround(){
  paintTerrain();
- if(mission>=7)return;
+ if(!config.arrows||mission>=7)return;
  // Wegmarkierungen gehören zur Bodentextur, damit Modelle sie verdecken.
  const ctx=soil.getContext('2d'),scale=soil.width/(2*RX+1);
  ctx.save();
@@ -1655,7 +1659,7 @@ let world=null;
 try{world=createWorld()}catch(error){console.warn('3D-Ansicht nicht verfügbar',error)}
 function render(){
 if($('city').open||$('brief').open||$('end').open)return;
-W=cv.clientWidth;H=cv.clientHeight;let d=Math.min(devicePixelRatio,2);
+W=cv.clientWidth;H=cv.clientHeight;let d=Math.min(devicePixelRatio,config.quality);
 if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
 c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
 angle+=(aim-angle)*.18;A=Math.cos(angle);B=Math.sin(angle);S=zoom*Math.min(W/25.4,Math.max(1,H-50)/15.4);
@@ -1669,7 +1673,7 @@ if(world){world.draw();drawBuildGrid()}else if(mission===3){
 poly([[-9.65,-7.65,-.35],[9.65,-7.65,-.35],[9.65,7.65,-.35],[-9.65,7.65,-.35]],'#0c1222','#090c1a',5);
 poly([[-9.65,-7.65],[9.65,-7.65],[9.65,7.65],[-9.65,7.65]],'#223d38','#182c2b',2);
 drawGround()}
-if(mission>=1&&mission<=3){
+if(config.particles&&mission>=1&&mission<=3){
  c.beginPath();
  for(let i=1;i<=240;i++){
   const y=(i*313.71+clock*(235+i%80))%(H+25);
@@ -1679,7 +1683,7 @@ if(mission>=1&&mission<=3){
  c.strokeStyle='#c2ebff27';c.lineWidth=1;c.stroke()
 }
 enemyHits.length=0;
-const preview=wave===0||wait>0?gatePreview(wavePlan[wave]):null;
+const preview=wave===0||wait>=0?gatePreview(wavePlan[wave]):null;
 routes.forEach((track,i)=>{
  const [x,y]=route[track[0]],red=preview?.[i].boss;
  if(!world)poly(square(x,y,.01,.46),red?'#ff1238':preview?'#f9b555':'#e25348')
@@ -1730,7 +1734,7 @@ if(pick<0&&g)poly(square(x,y,.01,.48),'#fc745a88','#fff');
 else if(pick!=null&&pick>=0&&!missing(pick)&&valid(x,y,pick))poly(square(x+h,y+h,.01,.48+h),'#caff8c88','#fff')}}
 if(world){
  for(const m of [...mobs,...guns]){
-  if(!m.unit&&!m.work&&m.life===undefined)continue;
+  if(!m.work&&(!config.bars||(!m.unit&&m.life===undefined)))continue;
   const [u,v]=proj(m.x,m.y,m.work?world.heights[m.i]+.27:m.boss?1.95:m.i===11?1.52:1.22);
   const fraction=m.work?1-m.work/m.duration:m.life/m.max;
   c.fillStyle='#111728';c.fillRect(u-13,v,26,5);
@@ -1776,11 +1780,20 @@ if(t==='GRUFT'){
  if(mission===1)t='NOTAUFNAHME';
  if(mission===3){t='GEISTERSCHIFF';[u,v]=proj(2.4,11.6,0)}
  u=Math.max(85,Math.min(W-85,u));v=Math.max(16,Math.min(H-20,v));
- c.fillStyle='#07101c';c.fillRect(u-32,v+3,64,9);
- c.fillStyle=hp>5?'#bafd63':hp>2?'#ffc354':'#ff6557';c.fillRect(u-30,v+5,hp*6,5);
+ if(config.bars){c.fillStyle='#07101c';c.fillRect(u-32,v+3,64,9);
+ c.fillStyle=hp>5?'#bafd63':hp>2?'#ffc354':'#ff6557';c.fillRect(u-30,v+5,hp*6,5)}
  t+=' '+hp+'/10'
 }
 c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#141827';c.strokeText(t,u,v);c.fillStyle=color;c.fillText(t,u,v)}
+if(config.numbers){
+ while(damageLabels.length&&clock-damageLabels[0].t>.72)damageLabels.shift();
+ c.save();c.fillStyle='#ffdc89';c.strokeStyle='#111728';c.lineWidth=3;c.textAlign='center';
+ for(const hit of damageLabels){
+  const age=(clock-hit.t)/.72,[x,y]=proj(hit.x,hit.y,1.45+age*.75);
+  c.globalAlpha=1-age*age;c.strokeText(hit.value,x,y);c.fillText(hit.value,x,y)
+ }
+ c.restore()
+}
 if(preview)drawCountdown(preview,place);
 for(const g of guns)if(!g.work){
  if(isProducer(g)||g.i===catcher)drawProduction(g)
@@ -1818,7 +1831,7 @@ for(const name of ['gesturestart','gesturechange','touchmove']){
  document.addEventListener(name,blockPinch,{passive:false})
 }
 function changeZoom(f){
- const old=zoom;zoom=Math.min(3.2,Math.max(.7,zoom*f));
+ const old=zoom;zoom=Math.min(3.2,Math.max(.7,zoom*Math.pow(f,config.zoom)));
  panX*=zoom/old;panY*=zoom/old;hover=null
 }
 $('plus').onclick=()=>changeZoom(1.25);
@@ -1852,7 +1865,7 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{
  const hit=enemyAt(e);
  hover=hit?null:grid(e);cv.style.cursor=hit?'pointer':'';
- if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;if(drag.pan){panX=Math.max(-W*zoom/2,Math.min(W*zoom/2,drag.px+e.clientX-drag.x));panY=Math.max(-H*zoom/2,Math.min(H*zoom/2,drag.py+e.clientY-drag.y))}else angle=aim=drag.a+(e.clientX-drag.x)*.009}
+ if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;if(drag.pan){panX=Math.max(-W*zoom/2,Math.min(W*zoom/2,drag.px+e.clientX-drag.x));panY=Math.max(-H*zoom/2,Math.min(H*zoom/2,drag.py+e.clientY-drag.y))}else angle=aim=drag.a+(e.clientX-drag.x)*.009*config.rotation}
 };
 cv.onpointerup=e=>{
  const press=drag;drag=null;
@@ -1871,11 +1884,11 @@ cv.onpointerup=e=>{
  build(...grid(e))
 };
 cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=null;
-$('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=()=>speed=speed%3+1;
+$('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=()=>setTempo(speed%3+1);
 $('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(confirm('Mission neu beginnen?')){reset(mission);brief()}};
 $('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
 $('end').oncancel=e=>e.preventDefault();
-window.onkeydown=e=>{if(loadingScreen.open||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
+window.onkeydown=e=>{if(settings.open||loadingScreen.open||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
 if(e.key==='Escape'){select(null);return}
 const space=e.code==='Space'||e.key===' ';
 if(space||e.key.toLowerCase()==='p'){
@@ -1884,14 +1897,20 @@ if(space||e.key.toLowerCase()==='p'){
  return
 }
 let t=e.key.toLowerCase();if(t==='q'||t==='e')$(t==='q'?'left':'right').click();if(['1','2','3'].includes(t))cards(0,+t-1)};
-let last=performance.now();
+let last=performance.now(),lastDraw=0;
 function frame(now){
  const elapsed=Math.max(0,Math.min(100,now-last));
  last=now;
+ requestAnimationFrame(frame);
+ if(settings.open)return;
  advanceTime(elapsed*speed);
- render();ui();requestAnimationFrame(frame)
+ const interval=config.fps?1000/config.fps:0;
+ if(now-lastDraw+.1<interval)return;
+ lastDraw=interval?now-((now-lastDraw+.1)%interval):now;
+ render();ui()
 }
 async function startGame(){
+ setupConfig();
  loadProgress(35,'Gelände und Symbole vorbereiten …');
  const images=[workerSheet,groundSheet,...Object.keys(enemyBook).map(enemyIcon),...document.querySelectorAll('img[src]')];
  for(const path of ['stadt-recycling','Sieg','Niederlage',...skillImages.flat().map(n=>'icons/'+n),...buildArt.map(n=>'icons/bau/'+n)]){

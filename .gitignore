@@ -16,6 +16,8 @@
 /tests/*
 !/tests/kampagne.cjs
 !/spiel.js
+!/einstellungen.js
+!/friedhof.wav
 !/arbeiter.png
 !/stadt-recycling.png
 !/ladescreen.png

@@ -7,6 +7,9 @@ function part(a,b){let i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw Error
 const src=[read('kampagne.js'),"const $=()=>el,el={children:[],style:{},close(){},querySelector(){return {}},parentElement:{querySelector(){return {}}}},localStorage={setItem(){}},cv=el,c={};function ui(){}function prepareGround(){}function cards(){pick=null}function resetCamera(){}function city(){}",
 part('const prison=', 'const $='),'const '+part('types=[[', "$('wipe').onclick"),part('function save()', "function upgradePanel(").replace(/function buildLabel[\s\S]*?function costLabel/,'function costLabel'),
 part('function needsPrison','function brainIcon'),part('const custodySkills','function custodyTree'),part('function jailWithSpace','let lastResearchBalance'),part('function unlocked(','function launch('),part('function power(','function description'),part('function blockedGround','function showTowerStats'),part('function finish','function buildInfo').replace("showTowerStats();","").replace("$('end').showModal();",""),
+read('einstellungen.js').split('const settings=')[0],
+"const settings={open:false}, damageLabels=[];function playCue(){}function showBreaches(){}",
+part('function hitHeadquarters','function showBreaches'),
 part("const productionPeriod=","function isProducer")+String.raw`// Kampagne ohne vorgegebene Brains. Die Nummern entsprechen types in spiel.js.
 const orders={
  1:[3,4,1,0,4,3,13,14,4,3,2,4,0,4,13,14,3,0,4,1,0,4,3,4,4,1,0,0,4,0,1,0],

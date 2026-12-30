@@ -1875,7 +1875,7 @@ $('go').onclick=start;$('pause').onclick=()=>paused=!paused;$('speed').onclick=(
 $('sell').onclick=()=>select(-1);$('next').onclick=goNext;$('reset').onclick=()=>{if(confirm('Mission neu beginnen?')){reset(mission);brief()}};
 $('left').onclick=()=>aim-=Math.PI/4;$('right').onclick=()=>aim+=Math.PI/4;
 $('end').oncancel=e=>e.preventDefault();
-window.onkeydown=e=>{if(done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
+window.onkeydown=e=>{if(loadingScreen.open||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open||e.ctrlKey||e.altKey||e.metaKey)return;
 if(e.key==='Escape'){select(null);return}
 const space=e.code==='Space'||e.key===' ';
 if(space||e.key.toLowerCase()==='p'){
@@ -1891,4 +1891,36 @@ function frame(now){
  advanceTime(elapsed*speed);
  render();ui();requestAnimationFrame(frame)
 }
-reset();city(-1);requestAnimationFrame(frame)
+async function startGame(){
+ loadProgress(35,'Gelände und Symbole vorbereiten …');
+ const images=[workerSheet,groundSheet,...Object.keys(enemyBook).map(enemyIcon),...document.querySelectorAll('img[src]')];
+ for(const path of ['stadt-recycling','Sieg','Niederlage',...skillImages.flat().map(n=>'icons/'+n),...buildArt.map(n=>'icons/bau/'+n)]){
+  const img=new Image();
+  img.src=path+'.png';
+  images.push(img)
+ }
+ let loaded=0;
+ await Promise.all(images.map(async img=>{
+  if(!img.complete)await new Promise(resolve=>{
+   const timeout=setTimeout(resolve,15000);
+   const finish=()=>{clearTimeout(timeout);resolve()};
+   img.addEventListener('load',finish,{once:true});
+   img.addEventListener('error',finish,{once:true})
+  });
+  if(!img.naturalWidth)console.warn('Bild nicht verfügbar',img.src.slice(0,90));
+  loadProgress(35+Math.floor(15*++loaded/images.length),'Gelände und Symbole vorbereiten …')
+ }));
+ if(world)await world.preload((fraction,name)=>loadProgress(50+Math.floor(45*fraction),name+' vorbereiten …'));
+ loadProgress(95,'Stadt aufbauen …');
+ reset();render();
+ loadProgress(100,'Bereit');
+ loadingScreen.close();
+ city(-1);last=performance.now();requestAnimationFrame(frame);
+ // Die großen Vorschaubilder erst nach dem Spielstart im Hintergrund laden.
+ for(const [i,[name]] of missions.entries()){
+  const img=new Image();
+  img.fetchPriority='low';
+  img.src='Missionskonzepte/'+String(i+1).padStart(2,'0')+'-'+name+'.png'
+ }
+}
+startGame().catch(loadFailed)

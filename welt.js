@@ -2016,20 +2016,24 @@ function createWorld(){
  }
 
  const crew=[];
- function loadWorkers(){
-  if(!window.workerGLB||!T.GLTFLoader)return;
-  const bytes=Uint8Array.from(atob(window.workerGLB),ch=>ch.charCodeAt(0));
+ function parseModel(encoded){
+  return new Promise((resolve,reject)=>{
+   const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+   for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);
+   new T.GLTFLoader().parse(bytes.buffer,'',resolve,reject)
+  })
+ }
+ async function loadWorkers(){
+  const pending=parseModel(window.workerGLB);
   delete window.workerGLB;
-  new T.GLTFLoader().parse(bytes.buffer,'',model=>{
+  const model=await pending;
    for(let i=0;i<2;i++){
     let root=i?T.SkeletonUtils.clone(model.scene):model.scene;
     root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});root.scale.setScalar(.52);scene.add(root);
     let mixer=new T.AnimationMixer(root);
     crew.push({root,mixer,actions:['Walk_Loop','Working','Idle'].map(n=>mixer.clipAction(T.AnimationClip.findByName(model.animations,n)))})
    }
-  },console.warn)
  }
- loadWorkers();
  function worker(w,i){
   let person=crew[i];if(!person){actor({...w,unit:true,i:6});return}
   let {root,actions,mixer}=person;
@@ -2104,13 +2108,13 @@ function createWorld(){
  modelNames[prison]='Gefaengnis';
  modelNames[catcher]='Fangturm';
  const modelScale=i=>i===3?.59:i===9?.275:i===5||i===prison?.30:.325;
- function loadTowerModel(encoded,i,name){
-  const raw=atob(encoded),bytes=new Uint8Array(raw.length);
-  for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);
-  new T.GLTFLoader().parse(bytes.buffer,'',({scene:root})=>{
+ async function loadTowerModel(i,name){
+   const pending=parseModel(window.towerGLB[name]);
+   delete window.towerGLB[name];
+   const {scene:root}=await pending;
    root.updateMatrixWorld(true);
    const base=root.getObjectByProperty('name',name+'_Foundation');
-   if(!base)return;
+   if(!base)throw Error('Fundament fehlt: '+name);
    const anchor=base.getWorldPosition(new T.Vector3()),parts=[];
    const origin=new T.Matrix4().makeTranslation(-anchor.x,-anchor.y,-anchor.z);
    const bounds=new T.Box3();
@@ -2139,22 +2143,23 @@ function createWorld(){
    for(const part of parts)scene.add(part.mesh);
    heights[i]=.02+(bounds.max.y-anchor.y)*modelScale(i);
    towerModels[i]=parts
-  },err=>console.warn('Turmmodell konnte nicht geladen werden',i,err))
  }
- // Texturen und Geometrie erst beim ersten Bau des jeweiligen Typs dekodieren.
- const pendingModels=window.towerGLB||{};
- delete window.towerGLB;
+ async function preload(report){
+  if(!T.GLTFLoader)return;
+  const jobs=[['Bauarbeiter',loadWorkers]];
+  modelNames.forEach((name,i)=>{
+   if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name)])
+  });
+  for(const [index,[name,load]] of jobs.entries()){
+   report(index/jobs.length,name);
+   try{await load()}catch(error){console.warn('Ersatzmodell für '+name,error)}
+  }
+  delete window.towerGLB
+ }
  const platform=new T.Matrix4(),head=new T.Matrix4(),joint=new T.Matrix4(),matrix=new T.Matrix4();
  function drawTowerModel(g){
   const parts=towerModels[g.i];
-  if(!parts){
-   const name=modelNames[g.i],encoded=pendingModels[name];
-   if(encoded&&T.GLTFLoader){
-    delete pendingModels[name];
-    loadTowerModel(encoded,g.i,name)
-   }
-   return false
-  }
+  if(!parts)return false;
   const shot=tower(g.i)&&fx.find(f=>f.a===g);
   if(shot)aimByTower.set(g,Math.atan2(shot.b.x-g.x,shot.b.y-g.y));
   const rest=g.i===catcher||g.i===7?Math.PI/2:g.i===0?.52:g.i===8?.98:.77;
@@ -2309,5 +2314,5 @@ function createWorld(){
   for(let m of mobs)actor(m);
   workers.forEach(worker);commit();if(meadow.visible)vegetation();renderer.render(scene,camera)
  }
- return {draw,shotOrigin,heights}
+ return {draw,shotOrigin,heights,preload}
 }

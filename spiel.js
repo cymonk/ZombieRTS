@@ -1471,6 +1471,25 @@ function clinicGround(ctx,random){
  }
 }
 function prepareGround(){
+ paintTerrain();
+ if(mission>=7)return;
+ // Wegmarkierungen gehören zur Bodentextur, damit Modelle sie verdecken.
+ const ctx=soil.getContext('2d'),scale=soil.width/(2*RX+1);
+ ctx.save();
+ ctx.setTransform(scale,0,0,scale,soil.width/2,soil.height/2);
+ ctx.fillStyle=mission===5?'#9b5048':'#ffd4a2';
+ for(const track of routes)for(let i=0;i<track.length-1;i+=2){
+  if(mission===5&&links[track[i]].length>2)continue;
+  const [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;
+  ctx.beginPath();
+  ctx.moveTo(x+.2*u,y+.2*v);
+  ctx.lineTo(x-.13*u+.15*v,y-.13*v+.15*u);
+  ctx.lineTo(x-.13*u-.15*v,y-.13*v-.15*u);
+  ctx.fill()
+ }
+ ctx.restore()
+}
+function paintTerrain(){
  let seed=1199+mission*311;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const scale=88;
@@ -1658,11 +1677,6 @@ if(mission>=1&&mission<=3){
   c.moveTo(x,y);c.lineTo(x-3,y+10)
  }
  c.strokeStyle='#c2ebff27';c.lineWidth=1;c.stroke()
-}
-for(let track of routes)for(let i=0;i<track.length-1;i+=2){
- if(mission>=7||mission===5&&links[track[i]].length>2)continue;
- let [x,y]=route[track[i]],[a,b]=route[track[i+1]],u=a-x,v=b-y;
- poly([[x+.2*u,y+.2*v],[x-.13*u+.15*v,y-.13*v+.15*u],[x-.13*u-.15*v,y-.13*v-.15*u]],mission===5?'#9b5048':'#ffd4a2',null)
 }
 enemyHits.length=0;
 const preview=wave===0||wait>0?gatePreview(wavePlan[wave]):null;

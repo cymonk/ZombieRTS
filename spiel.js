@@ -393,8 +393,33 @@ function setupFullscreen(){
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const buttons=document.querySelectorAll('.fullscreen');
  const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ function fitScreen(){
+  if(!ios)return;
+  const height=window.visualViewport?.height||window.innerHeight;
+  if(height>0)root.style.setProperty('--screen-h',height+'px')
+ }
+ if(ios){
+  window.addEventListener('resize',fitScreen);
+  window.addEventListener('pageshow',fitScreen);
+  window.visualViewport?.addEventListener('resize',fitScreen);
+  fitScreen()
+ }
+ let wasActive=active();
  function update(){
   const on=active(),label=on?'Vollbild verlassen':supported?'Vollbild':'Vollbild-Hilfe';
+  if(on!==wasActive){
+   wasActive=on;
+   requestAnimationFrame(fitScreen);
+   // Das Vollbildelement kann im Top Layer vor dem offenen Stadtmenü liegen.
+   const menu=$('city');
+   if(on&&menu.open){
+    const focus=document.activeElement,scroll=$('nodes').scrollTop;
+    menu.close();
+    menu.showModal();
+    if(menu.contains(focus))focus.focus({preventScroll:true});
+    $('nodes').scrollTop=scroll
+   }
+  }
   const path=on?'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6';
   for(const button of buttons){
    button.hidden=!supported&&(!ios||navigator.standalone);

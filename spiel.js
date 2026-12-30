@@ -296,6 +296,7 @@ function runCatcher(g,dt){
   if(!jail)return;
   const target=mobs.find(m=>m.life>0&&!m.boss&&!m.truck&&dist(m,g)<=towerRange(g));
   if(!target)return;
+  if(n===0)playTowerShot(catcher);
   mobs.splice(mobs.indexOf(target),1);
   g.charge=0;g.caught++;towerStats[catcher].captures++;awardXP(g);
   jail.inmates.push({x:target.x,y:target.y,travel:1,time:0,produced:0});
@@ -715,7 +716,8 @@ if((g.cd-=dt*(mobs.some(m=>m.jammer&&m.life>0&&dist(m,g)<=2)?.55:1))>0)continue;
 let [, ,color,,range,delay,dmg]=types[g.i],targets=mobs.filter(m=>m.life>0&&dist(m,g)<=towerRange(g));
 if(g.unit)targets.sort((a,b)=>dist(a,g)-dist(b,g));
 let first=targets[0];if(!first)continue;
-g.cd=delay*((g.i===0||g.i===7)?[1,.92,.84,.75][rank(0,5)]:1);let last=g;g.shots=(g.shots||0)+1;playCue(g.i===2||g.i===9?820:170);
+g.cd=delay*((g.i===0||g.i===7)?[1,.92,.84,.75][rank(0,5)]:1);let last=g;g.shots=(g.shots||0)+1;
+if(g.unit)playCue(170);else playTowerShot(g.i);
 const bonus=g.i===0&&rank(0,0)&&g.shots%(4-rank(0,0))===0?1:0;
 const hits=g.i===1||g.i===8?mobs.filter(m=>m.life>0&&dist(m,first)<(g.i===8?blastRadius(g.tier):1.2)):targets.slice(0,targetCount(g)+bonus);
 for(let m of hits){

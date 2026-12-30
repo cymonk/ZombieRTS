@@ -8,7 +8,7 @@ const src=[read('kampagne.js'),"const $=()=>el,el={children:[],style:{},close(){
 part('const prison=', 'const $='),'const '+part('types=[[', "$('wipe').onclick"),part('function save()', "function upgradePanel(").replace(/function buildLabel[\s\S]*?function costLabel/,'function costLabel'),
 part('function needsPrison','function brainIcon'),part('const custodySkills','function custodyTree'),part('function jailWithSpace','let lastResearchBalance'),part('function unlocked(','function launch('),part('function power(','function description'),part('function blockedGround','function showTowerStats'),part('function finish','function buildInfo').replace("showTowerStats();","").replace("$('end').showModal();",""),
 read('einstellungen.js').split('const settings=')[0],
-"const settings={open:false}, damageLabels=[];function playCue(){}function showBreaches(){}",
+"const settings={open:false}, damageLabels=[];function playCue(){}function playTowerShot(){}function showBreaches(){}",
 part('function hitHeadquarters','function showBreaches'),
 part("const productionPeriod=","function isProducer")+String.raw`// Kampagne ohne vorgegebene Brains. Die Nummern entsprechen types in spiel.js.
 const orders={

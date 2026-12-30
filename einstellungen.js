@@ -10,6 +10,41 @@ soundtrack.loop=true;
 soundtrack.preload='none';
 soundtrack.src='friedhof.wav';
 let audioContext,lastTone=0;
+const shotBuffers=new Map();
+let shotVolume;
+function prepareShots(){
+ const limiter=audioContext.createDynamicsCompressor();
+ limiter.threshold.value=-12;
+ limiter.ratio.value=8;
+ limiter.attack.value=.003;
+ limiter.release.value=.15;
+ shotVolume=audioContext.createGain();
+ shotVolume.gain.value=0;
+ limiter.connect(shotVolume).connect(audioContext.destination);
+ if(typeof towerSounds==='undefined')return;
+ for(const [id,encoded] of Object.entries(towerSounds)){
+  const raw=atob(encoded);
+  const buffer=audioContext.createBuffer(1,raw.length/2,32000);
+  const samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++){
+   const word=raw.charCodeAt(2*i)+256*raw.charCodeAt(2*i+1);
+   samples[i]=(word>=32768?word-65536:word)/32768
+  }
+  shotBuffers.set(Number(id),{buffer,limiter,last:-1})
+ }
+}
+function playTowerShot(id){
+ if(!config.effects||!config.volume||audioContext?.state!=='running')return;
+ const clip=shotBuffers.get(id),now=audioContext.currentTime;
+ // Zeitgleiche Salven baugleicher Türme bündeln, andere Typen bleiben hörbar.
+ if(!clip||now-clip.last<.045)return;
+ clip.last=now;
+ const source=audioContext.createBufferSource();
+ source.buffer=clip.buffer;
+ source.playbackRate.value=.965+Math.random()*.07;
+ source.connect(clip.limiter);
+ source.start()
+}
 function storeConfig(){
  try{localStorage.setItem(configKey,JSON.stringify(config))}
  catch{$('configMessage').textContent='Speichern nicht möglich. Änderungen gelten nur für diese Sitzung.'}
@@ -33,9 +68,10 @@ function playCue(frequency){
 function updateAudio(){
  const AudioAPI=window.AudioContext||window.webkitAudioContext;
  if(config.effects&&AudioAPI){
-  audioContext??=new AudioAPI();
+  if(!audioContext){audioContext=new AudioAPI();prepareShots()}
   if(audioContext.state==='suspended')audioContext.resume().catch(()=>{})
  }
+ if(shotVolume)shotVolume.gain.setTargetAtTime(config.effects&&!document.hidden?config.volume*.006:0,audioContext.currentTime,.01);
  soundtrack.volume=config.volume/100;
  if(config.music&&soundtrack.src&&!document.hidden){
   if(soundtrack.paused)soundtrack.play().catch(()=>{})

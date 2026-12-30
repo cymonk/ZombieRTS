@@ -23,18 +23,51 @@ function createWorld(){
  const lit=new T.MeshStandardMaterial({roughness:.88,flatShading:true}),bright=new T.MeshBasicMaterial();
  const obj=new T.Object3D(),tint=new T.Color(),up=new T.Vector3(0,1,0);
  const scenery={},live={};
+ // Jede Instanz erhält ihre eigene Bauhöhe, auch bei mehreren gleichen Baustellen.
+ let buildLine=100;
+ function buildShader(shader){
+  shader.vertexShader='attribute float buildHeight; varying float buildDelta;\n'+shader.vertexShader.replace(
+   '#include <project_vertex>',
+   'buildDelta=(instanceMatrix*vec4(transformed,1.0)).y-buildHeight;\n#include <project_vertex>');
+  shader.fragmentShader='varying float buildDelta;\n'+shader.fragmentShader;
+  if(this.isMeshDepthMaterial){
+   shader.fragmentShader=shader.fragmentShader.replace('void main() {','void main() { if(buildDelta>0.0) discard;');
+  }else{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <dithering_fragment>',`
+    #include <dithering_fragment>
+    if(buildDelta>0.0){
+     float stripe=step(.82,fract(buildDelta*7.0));
+     if(stripe<.5 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0) discard;
+     float shade=dot(gl_FragColor.rgb,vec3(.3,.6,.1));
+     gl_FragColor=vec4(mix(vec3(.03,.31,.64),vec3(.28,.92,1.),min(1.,shade+stripe*.45)),1.);
+    }else if(buildDelta>-.035)gl_FragColor=vec4(.62,1.,1.,1.);
+   `);
+  }
+ }
+ const buildDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+ buildDepth.onBeforeCompile=buildShader;
+ function enableBuild(mesh){
+  mesh.material.onBeforeCompile=buildShader;
+  mesh.customDepthMaterial=buildDepth;
+  mesh.geometry.setAttribute('buildHeight',new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1).setUsage(T.DynamicDrawUsage))
+ }
  let batch=scenery,seed=1;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  function part(type,x,h,z,w,height,l,color,yaw=0,tilt=0,rotation=null){
   let light=color.startsWith('!'),id=type+(light?'Light':'');
+  const buildingNow=buildLine!==100;
+  if(buildingNow)id+='Blueprint';
   if(!batch[id]){
-   const mesh=new T.InstancedMesh(shapes[type],light?bright:lit,batch===live?1800:3500);
+   const mat=light?bright:lit;
+   const mesh=new T.InstancedMesh(buildingNow?shapes[type].clone():shapes[type],buildingNow?mat.clone():mat,batch===live?1800:3500);
+   if(buildingNow)enableBuild(mesh);
    mesh.castShadow=!light;mesh.receiveShadow=!light;mesh.frustumCulled=false;mesh.setColorAt(0,tint);mesh.count=0;scene.add(mesh);batch[id]=mesh
   }
   let m=batch[id];if(m.count>=m.instanceMatrix.count)return;
   obj.position.set(x,h,z);obj.scale.set(w,height,l);
   if(rotation)obj.quaternion.copy(rotation);else obj.rotation.set(0,yaw,tilt,'YXZ');
   obj.updateMatrix();m.setMatrixAt(m.count,obj.matrix);
+  if(buildingNow)m.geometry.attributes.buildHeight.setX(m.count,buildLine);
   m.setColorAt(m.count++,tint.set(light?color.slice(1):color).convertSRGBToLinear())
  }
  const box=(...v)=>part('box',...v),post=(...v)=>part('post',...v),peak=(...v)=>part('spire',...v);
@@ -44,7 +77,7 @@ function createWorld(){
   part('post',(X+x)/2,(H+h)/2,(Z+z)/2,r,len,r,color,0,0,new T.Quaternion().setFromUnitVectors(up,v.normalize()))
  }
  function clear(group){batch=group;for(const m of Object.values(group))m.count=0}
- function commit(){for(const m of Object.values(batch)){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+ function commit(){for(const m of Object.values(batch)){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;if(m.geometry.attributes.buildHeight)m.geometry.attributes.buildHeight.needsUpdate=true}}
  const slate='#5a6280',dark='#202239',bone='#eadcaa',green='!#bcff41',amber='!#ffd461',copper='#bd6f39';
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const brush=glowCanvas.getContext('2d'),fade=brush.createRadialGradient(32,32,0,32,32,32);
@@ -2063,12 +2096,106 @@ function createWorld(){
   if(m.ice||m.suit||m.mirror)B(0,.65,.19,.4,.14,.04,m.suit?dark:'!#80faff');
   if(m.brute||m.sapper)B(0,.39,.18,.46,.22,.16,m.sapper?'#f02a2a':slate)
  }
- function building(g){
-  let {x,y:z,i}=g;
-  if(g.work){
-   for(let d of [-1,1])box(x+d*.31,.31,z,.1,.62,.12,copper);
-   box(x,.34,z,.85,.21,.13,'#ffb649');return
+ // Die drei GLBs verwenden gemeinsame Exportkoordinaten. Jedes Fundament
+ // definiert den lokalen Nullpunkt, auch bei versetzt exportierten Türmen.
+ const towerModels=[],aimByTower=new WeakMap();
+ const heights={0:1.07,1:1.5,2:1.48,3:1.84,4:1.52,5:1.31,7:1.12,8:1.51,9:1.48,[prison]:1.52,[catcher]:1.61};
+ const modelNames=['Nagelschleuder','Giftwerfer','TeslaSpule','Schrottplatz','Beinhaus','Generator',null,'Harpune','Seuchenmoerser','Kettenblitz'];
+ modelNames[prison]='Gefaengnis';
+ modelNames[catcher]='Fangturm';
+ const modelScale=i=>i===3?.59:i===9?.275:i===5||i===prison?.30:.325;
+ function loadTowerModel(encoded,i,name){
+  const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+  for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);
+  new T.GLTFLoader().parse(bytes.buffer,'',({scene:root})=>{
+   root.updateMatrixWorld(true);
+   const base=root.getObjectByProperty('name',name+'_Foundation');
+   if(!base)return;
+   const anchor=base.getWorldPosition(new T.Vector3()),parts=[];
+   const origin=new T.Matrix4().makeTranslation(-anchor.x,-anchor.y,-anchor.z);
+   const bounds=new T.Box3();
+   root.traverse(node=>{
+    if(!node.isMesh)return;
+    let group=node;
+    while(group.parent!==root.children[0]&&group.parent)group=group.parent;
+    const name=group.name;
+    const jet=/Poison_Jet|_Vapor/.test(name);
+    const turns=i===0?/Gun_Carriage|Cannon_Housing|Rotary_Drum|Nail_Barrels/.test(name):
+      i===7?/RetrievalCable|TimberCarriage|Winch|RatchetGear|LaunchRail|BowArms|Harpoon/.test(name):
+      i===8?/MortarMount|MortarBarrel|MuzzleDecoration|PlagueCharge|ToxicVapor/.test(name):
+      i===catcher?/CranePedestal|ExposedGears|CraneBoom|CablePulley|HoistCable|ClawHub|GrappleJaws/.test(name):
+      i===1&&/Pressure_Nozzle|Poison_Jet|_Vapor/.test(name);
+    const material=node.material;
+    if(material.transparent)material.depthWrite=false;
+    // Ein Satz Geometrien und Texturen pro Turmtyp für alle belegten Felder.
+    const mesh=new T.InstancedMesh(node.geometry,material,tiles.length);
+    enableBuild(mesh);
+    if(!jet)bounds.expandByObject(node);
+    mesh.name=name;mesh.count=0;mesh.frustumCulled=false;
+    mesh.castShadow=!material.transparent;mesh.receiveShadow=true;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    parts.push({mesh,turns,jet,local:new T.Matrix4().multiplyMatrices(origin,node.matrixWorld)})
+   });
+   for(const part of parts)scene.add(part.mesh);
+   heights[i]=.02+(bounds.max.y-anchor.y)*modelScale(i);
+   towerModels[i]=parts
+  },err=>console.warn('Turmmodell konnte nicht geladen werden',i,err))
+ }
+ // Texturen und Geometrie erst beim ersten Bau des jeweiligen Typs dekodieren.
+ const pendingModels=window.towerGLB||{};
+ delete window.towerGLB;
+ const platform=new T.Matrix4(),head=new T.Matrix4(),joint=new T.Matrix4(),matrix=new T.Matrix4();
+ function drawTowerModel(g){
+  const parts=towerModels[g.i];
+  if(!parts){
+   const name=modelNames[g.i],encoded=pendingModels[name];
+   if(encoded&&T.GLTFLoader){
+    delete pendingModels[name];
+    loadTowerModel(encoded,g.i,name)
+   }
+   return false
   }
+  const shot=tower(g.i)&&fx.find(f=>f.a===g);
+  if(shot)aimByTower.set(g,Math.atan2(shot.b.x-g.x,shot.b.y-g.y));
+  const rest=g.i===catcher||g.i===7?Math.PI/2:g.i===0?.52:g.i===8?.98:.77;
+  const angle=aimByTower.get(g)??rest;
+  const towerScale=modelScale(g.i);
+  platform.makeScale(towerScale,towerScale,towerScale).setPosition(g.x,.02,g.y);
+  // Die Düse sitzt seitlich am Haupttank, das Nagelgeschütz auf dem Drehteller.
+  const dx=g.i===1?-.18:0,dz=g.i===1?.12:0;
+  head.copy(platform).multiply(joint.makeTranslation(dx,0,dz))
+   .multiply(joint.makeRotationY(angle-rest))
+   .multiply(joint.makeTranslation(-dx,0,-dz));
+  for(const {mesh,turns,jet,local} of parts){
+   if(jet&&!shot)continue;
+   mesh.geometry.attributes.buildHeight.setX(mesh.count,buildLine);
+   mesh.setMatrixAt(mesh.count++,matrix.multiplyMatrices(turns?head:platform,local))
+  }
+  return true
+ }
+ function shotOrigin(g){
+  if(!towerModels[g.i]||!guns.includes(g))return [g.x,g.y,1];
+  if(g.i===catcher){
+   const yaw=aimByTower.get(g)??Math.PI/2;
+   return [g.x+.62*Math.sin(yaw),g.y+.62*Math.cos(yaw),.52]
+  }
+  if(g.i===2)return [g.x,g.y,1.04];
+  if(g.i===9)return [g.x,g.y,heights[9]];
+  if(g.i===7||g.i===8){
+   const yaw=aimByTower.get(g)??0,r=g.i===7?.74:.2;
+   return [g.x+Math.sin(yaw)*r,g.y+Math.cos(yaw)*r,1]
+  }
+  const angle=aimByTower.get(g)??0,r=g.i===1?.54:.49;
+  return [g.x+Math.sin(angle)*r,g.y+Math.cos(angle)*r,.86]
+ }
+ function building(g){
+  if(g.work)buildLine=heights[g.i]*(1-g.work/g.duration);
+  drawBuilding(g);
+  buildLine=100
+ }
+ function drawBuilding(g){
+  let {x,y:z,i}=g;
+  if(drawTowerModel(g))return;
   const col=types[i][2],lit='!'+col;
   if(!tower(i)){
    const k=i===3?1.75:1;
@@ -2170,9 +2297,17 @@ function createWorld(){
    const boss=upcoming&&wavePlan[wave].some(m=>m.boss&&m.track[0]===track[0]);
    box(gx,.012,gz,.92,.018,.92,boss?'!#ff1238':upcoming?'!#f9b555':'!#e25348')
   }
+  for(const parts of towerModels)if(parts)for(const {mesh} of parts)mesh.count=0;
   for(let g of guns)if(g.unit)actor(g);else building(g);
+  for(const parts of towerModels)if(parts)for(const {mesh} of parts){
+   mesh.visible=mesh.count>0;
+   if(mesh.visible){
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.geometry.attributes.buildHeight.needsUpdate=true
+   }
+  }
   for(let m of mobs)actor(m);
   workers.forEach(worker);commit();if(meadow.visible)vegetation();renderer.render(scene,camera)
  }
- return {draw}
+ return {draw,shotOrigin,heights}
 }

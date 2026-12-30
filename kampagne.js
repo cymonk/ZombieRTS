@@ -263,6 +263,8 @@ function planWaves(){
   let w=i+1,size=10+w*2+mission;
   const group=Array.from({length:size},(_,index)=>{
    let k=w>=3&&index===Math.floor(size/2)?'ice':roster[(index+i)%roster.length];
+   // Krankenhaus: ab Welle 15 nur noch ein Sanitäter je zwei Durchläufe.
+   if(mission===1&&w>=15&&k==='medic'&&Math.floor(index/roster.length)%2===1)k='basic';
    let track=routes[(index+i)%routes.length];
    return {...enemyStats(k,w),track}
   });

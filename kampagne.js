@@ -293,7 +293,7 @@ function spawnEnemy(){
  let group=wavePlan[wave-1];
  const enemy=group[group.length-count], [x,y]=route[enemy.track[0]];
  mobs.push({...enemy,x,y,d:0,slow:0,age:0});
- count--;spawn=.82-wave*.024
+ count--;spawn=(.82-wave*.024)*1.15
 }
 function advanceUnits(dt){
  const units=guns.filter(g=>g.unit);

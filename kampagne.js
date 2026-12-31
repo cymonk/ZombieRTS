@@ -229,10 +229,11 @@ const firstWinBrains=[100,140,160,180,200,220,240,260,280,300,320,350];
 const missionHealth=[1,1.12,1.26,1.41,1.57,1.75,1.96,2.12,2.20,2.44,2.60,2.76];
 function healthScale(w,boss){
  if(boss)return 1+mission*.16;
+ const boost=1+Math.floor(mission/3)*.05;
  if(mission===1)return missionHealth[1]*1.2;
- if(w>=15&&mission===9)return missionHealth[mission]*.87;
- if(w>=15&&mission===10)return missionHealth[mission]*1.04;
- return missionHealth[mission]
+ if(w>=15&&mission===9)return boost*missionHealth[mission]*.87;
+ if(w>=15&&mission===10)return boost*missionHealth[mission]*1.04;
+ return boost*missionHealth[mission]
 }
 const bossWaves={5:'priest',10:'chief',15:'commander',20:'boss'};
 const bossStrength={priest:.5,chief:.65,commander:.8};
@@ -267,6 +268,8 @@ function planWaves(){
    let k=w>=3&&index===Math.floor(size/2)?'ice':roster[(index+i)%roster.length];
    // Krankenhaus: pro neun Plätzen höchstens ein Sanitäter.
    if(mission===1&&k==='medic'&&Math.floor(index/roster.length)%3!==0)k='basic';
+   // Sendeturm: in den letzten sechs Wellen jede dritte Schutzanzug-Gruppe entlasten.
+   if(mission===10&&w>=15&&k==='suit'&&Math.floor(index/roster.length)%3===0)k='basic';
    let track=routes[(index+i)%routes.length];
    return {...enemyStats(k,w),track}
   });
@@ -295,7 +298,8 @@ function spawnEnemy(){
  let group=wavePlan[wave-1];
  const enemy=group[group.length-count], [x,y]=route[enemy.track[0]];
  mobs.push({...enemy,x,y,d:0,slow:0,age:0});
- count--;spawn=(.82-wave*.024)*1.15
+ // Das Finale verteilt die verstärkten Einheiten und den Konvoi über mehr Zeit.
+ count--;spawn=(.82-wave*.024)*1.15*(mission===11?1.3:1)
 }
 let rallySlots=[];
 // Sammelplätze vor dem HQ, von innen nach außen auf die Zufahrten verteilt.

@@ -136,6 +136,7 @@ function useMusic(file){
 }
 function validateProgress(raw){
  const expected=freshSave();
+ if(Array.isArray(raw?.research?.[2])&&raw.research[2].length===6)raw.research[2].push(0);
  const validRank=n=>Number.isInteger(n)&&n>=0&&n<=3;
  const ranks=(row,ref)=>Array.isArray(row)&&row.length===ref.length&&row.every(validRank);
  const stage=n=>Number.isInteger(n)&&n>=0&&n<missions.length;

@@ -38,7 +38,7 @@ missions=[
 
 ],labs=['Schrottplatz','Giftlabor','Tesla-Labor'],
 saveKey='letzteRuhe.2';
-function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===0?7:6).fill(0)),custody:Array(6).fill(0),won:[],mission:0}}
+function freshSave(){return {brains:0,research:labs.map((_,i)=>Array(i===1?6:7).fill(0)),custody:Array(6).fill(0),won:[],mission:0}}
 let data=freshSave(),mission=0,tab=0,branch=0,bones,workers,earned,total,production,storageError=false;
 $('wipe').onclick=()=>{
  if(!confirm('Gesamten Spielstand zurücksetzen? Alle Brains, Forschungen, Missionssiege und das laufende Gefecht gehen unwiderruflich verloren.'))return;
@@ -52,6 +52,7 @@ try{data=JSON.parse(localStorage.getItem(saveKey))||data}catch{storageError=true
 // Die bisherigen sechs Freischaltungen eines Gebäudes behalten ihre volle Wirkung.
 if(!data.research)data.research=labs.map((_,i)=>Array.from({length:6},(_,j)=>j<(data.rank?.[i]||0)?(j===1?1:3):0));
 data.research[0][6]??=0;
+data.research[2][6]??=0;
 data.custody??=Array(6).fill(0);
 delete data.recycling;
 delete data.rank;
@@ -66,7 +67,7 @@ const prices=[[85,195,385],[240,390,620],[120,280,530],[95,220,440],[165,330,590
 const skillImages=[
  ["doppelschuss","harpune","meisterwerk-schrott","fliessband","schnellbau","sperrfeuer","serienbau"],
  ["zaeher-schleim","seuchenmoerser","meisterwerk-gift","knochenmuehle","grabritter","nekrose"],
- ["ueberspannung","kettenblitz","meisterwerk-tesla","dynamo","fernleitung","ueberladung"],
+ ["ueberspannung","kettenblitz","meisterwerk-tesla","dynamo","fernleitung","ueberladung","bau/grabwache"],
  ["seilwinde","zellenblock","fangtrupp","hirnernte","weitwurf","langzeitstudie"]
 ];
 function skillArt(branch,index){
@@ -87,7 +88,7 @@ const skills=[
  [['Zäher Schleim','Giftbremse',['2 s','2,5 s','3 s']],
   ['Seuchenmörser','Mörser',['freischalten','+0,2 Explosionsradius','+0,4 Explosionsradius']],
   masterySkill(1),
-  ['Knochenmühle','Knochen je 5 s',['4','5','6']],
+  ['Knochenmühle','Knochen je 5 s',['3,2','4','4,8']],
   ['Grabritter','Schaden der Grabwache',['+30 %','+65 %','+100 %']],
   ['Nekrose','Mörser bremst für',['0,7 s','1,4 s','2 s']]],
  [['Überspannung','Tesla-Spule',['4 Ziele','5 Ziele','6 Ziele']],
@@ -95,14 +96,15 @@ const skills=[
   masterySkill(2),
   ['Dynamo','Kapazität je Generator',['5','6','7']],
   ['Fernleitung','Reichweite beider Türme',['+0,2','+0,4','+0,6']],
-  ['Überladung','Blitzschaden gegen Fahrzeuge',['+15 %','+30 %','+50 %']]]
+  ['Überladung','Blitzschaden gegen Fahrzeuge',['+15 %','+30 %','+50 %']],
+  ['Kommandofunk','Truppenlimit',['14','16','18']]]
 ];
 function rank(i,j){return data.research[i][j]}
 function lockedBy(i,j){
  const parent=[null,0,0,null,3,1,null][j];
  return parent!==null&&!rank(i,parent)?skills[i][parent][0]:null
 }
-function output(i){return i===3?[8,9,10,12][rank(0,3)]:3+rank(1,3)}
+function output(i){return i===3?[8,9,10,12][rank(0,3)]:(3+rank(1,3))*4/5}
 function reach(i){
  if(i===catcher)return custody(4);
  let bonus=i===7?Math.max(0,rank(0,1)-1)*.3:(i===2||i===9)?rank(2,4)*.2:0;
@@ -239,7 +241,7 @@ function needsPrison(i){
 }
 function missing(i){
 if(i<0)return '';
-if(troops[i]&&guns.filter(g=>g.unit).length>=rallySlots.length)return 'Truppenlimit erreicht ('+rallySlots.length+').';
+if(troops[i]&&reservedTroops()>=troopLimit())return 'Truppenlimit erreicht ('+troopLimit()+').';
 if(needsPrison(i))return 'Erst ein Gefängnis fertigstellen.';
 let deficits=[[price(i)-money,'Schrott'],[power(i)-freeEnergy(),'Energie'],[(troops[i]?.cost||0)-bones,'Knochen']].filter(([n])=>n>0);
 return deficits.length?'Es fehlen '+deficits.map(([n,t])=>n+' '+t).join(' und '):''}
@@ -387,7 +389,7 @@ return '<button class="missionCard '+(!locked&&!won?'available':'')+'" '+(locked
 nodes.querySelectorAll('.missionCard').forEach((card,j)=>card.prepend(missionPreviews[j]));
 if(!done)nodes.querySelector('.available')?.scrollIntoView({block:'nearest'});return}
 $('intro').textContent=labs[i]+' · Wähle ein Gebäude im Stadtbild. Forschung wirkt sofort und bleibt dauerhaft.';
-const order=i===0?[0,3,6,1,2,4,5]:[0,1,2,3,4,5];
+const order=i===0?[0,3,6,1,2,4,5]:skills[i].map((_,j)=>j);
 nodes.innerHTML=order.map(j=>{
  const [n,d,values]=skills[i][j];
  const r=rank(i,j),cost=prices[j][r],parent=lockedBy(i,j);
@@ -465,12 +467,50 @@ function buildTime(){return [5,4,3.25,2.5][rank(0,4)]}
 function description(i,d){
 if(i===prison)return custody(1)+' Zellen · je Person +1 Brain alle '+custody(3)+' s, max. '+custody(5);
 if(i===catcher)return custody(2)+' pro Welle · '+custody(0)+' s Ladezeit · benötigt fertiges Gefängnis';
-if(troops[i])return troops[i].hp+' LP · '+d;
+if(troops[i])return trainingTime[i]+' s · '+troops[i].hp+' LP · '+d;
 if(i===5)return '+'+generatorOutput()+' feste Energiekapazität';
-if(i===3||i===4)return d.replace(/\d+/,output(i));
+if(i===3||i===4)return d.replace(/\d+/,output(i).toLocaleString('de'));
 if(i===2||i===9)return 'Blitz trifft bis zu '+(i===2?3+rank(2,0):5+rank(2,1))+' Ziele';
 return d}
 const buildArt=["nagelschleuder","giftwerfer","tesla-spule","schrottplatz","beinhaus","generator","grabwache","harpune","seuchenmoerser","kettenblitz","hetzer","gruftkoloss","knochenschuetze","gefaengnis","fangturm"];
+function showTraining(){
+ const panel=document.createElement('div');
+ panel.id='barracksUI';
+ panel.innerHTML='<label>Auto-Rekrutierung<select id="autoUnit" aria-label="Automatische Rekrutierung"><option value="">Aus</option>'+
+  Object.keys(troops).map(i=>'<option value="'+i+'">'+types[i][0]+'</option>').join('')+
+  '</select></label><div id="armyStatus"></div><div id="queueUI"></div>';
+ $('cards').prepend(panel);
+ const control=$('autoUnit');
+ control.value=autoRecruit??'';
+ control.onkeydown=e=>e.stopPropagation();
+ control.onchange=()=>{
+  autoRecruit=control.value===''?null:Number(control.value);
+  control.blur();updateCards()
+ };
+ $('queueUI').onclick=e=>{
+  const button=e.target.closest('button');
+  if(button){cancelRecruit(Number(button.dataset.index));control.value=autoRecruit??'';updateCards()}
+ }
+}
+function refreshTraining(){
+ const queue=$('queueUI');
+ if(!queue)return;
+ const count=guns.filter(g=>g.unit).length;
+ const active=Math.min(trainingLanes,training.length);
+ const status=count+'/'+troopLimit()+' aktiv · '+active+'/'+trainingLanes+' in Ausbildung · '+(training.length-active)+' warten';
+ if($('armyStatus').textContent!==status)$('armyStatus').textContent=status;
+ const key=training.map(j=>j.i+(j.automatic?'a':'')).join(',');
+ if(queue.dataset.order!==key){
+  queue.dataset.order=key;
+  queue.innerHTML=training.map(({i,automatic},n)=>'<button data-index="'+n+'" title="'+types[i][0]+' abbrechen · '+troops[i].cost+' Knochen zurück'+(automatic?' · Automatik stoppen':'')+'" aria-label="'+types[i][0]+' abbrechen"><img src="icons/bau/'+buildArt[i]+'.png" alt=""><b>×</b><small></small><i></i></button>').join('')
+ }
+ for(let n=0;n<training.length;n++){
+  const job=training[n],btn=queue.children[n],label=btn.children[2];
+  const text=n<active?Math.ceil(job.remaining)+' s':'#'+(n-active+1);
+  if(label.textContent!==text)label.textContent=text;
+  btn.lastElementChild.style.width=Math.floor(100*(1-job.remaining/trainingTime[job.i]))+'%'
+ }
+}
 function chooseCard(i){
  if(!troops[i])return select(pick===i?null:i);
  select(null);
@@ -481,6 +521,8 @@ function cards(t,id){
 tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,prison],[6,10,11,12]][t];
 [...$('tabs').children].forEach((el,j)=>{el.className=j===t?'active':'';el.onclick=()=>cards(j)});
 $('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="chooseCard('+i+')" ><img class="buildArt" src="icons/bau/'+buildArt[i]+'.png" alt="" draggable="false"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
+if(t===2)showTraining();
+$('cards').scrollTop=0;
 select(id??null);updateCards()}
 let zoom=1,panX=0,panY=0;
 function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission>=10?0:mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
@@ -513,7 +555,7 @@ const next=missions.findIndex((_,j)=>!data.won.includes(j));
 mission=chosen??(next<0?missions.length-1:next);data.mission=mission;resetCamera();
 const hpBox=$('hp').parentElement,hq=mission===11?'Stadtfestung':mission===10?'Funkgruft':mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
 hpBox.querySelector('label').textContent=hq;hpBox.title=hq;hpBox.querySelector('.resource').alt=hq;
-path();rallySlots=rallyPositions();prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
+path();rallySlots=rallyPositions();training=[];autoRecruit=null;boneFifths=0;prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
 for(const stats of towerStats)stats.damage=stats.kills=stats.captures=0;
@@ -525,16 +567,40 @@ for(const w of workers)Object.assign(w,w.home);
 wait=-1;paused=false;done=next<0&&chosen==null;$('reset').disabled=done;speed=config.speed;damageLabels.length=0;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
-function recruit(i){
- const unit=troops[i];
- if(done||!unit)return false;
+const trainingTime={6:4,10:3,11:8,12:5};
+// Fünftel sammeln, damit der 20-%-Abzug auch bei kleinen Erträgen exakt bleibt.
+let training=[],autoRecruit=null,boneFifths=0;
+function troopLimit(){return Math.min(rallySlots.length,12+2*rank(2,6))}
+function reservedTroops(){return guns.filter(g=>g.unit).length+training.length}
+function recruit(i,automatic=false){
+ if(done||!troops[i])return false;
  const lack=missing(i);
- if(lack){say(lack);return false}
- const homeD=routes[0].at(-1);
- bones-=unit.cost;
- guns.push({x:baseX,y:baseY,i,unit:true,life:unit.hp,max:unit.hp,homeD,node:homeD,cd:0,hit:0});
- expiry=0;
+ if(lack){if(!automatic)say(lack);return false}
+ bones-=troops[i].cost;
+ training.push({i,remaining:trainingTime[i],automatic});
+ if(!automatic)expiry=0;
  return true
+}
+function cancelRecruit(index){
+ if(done||!training[index])return;
+ const [job]=training.splice(index,1);
+ bones+=troops[job.i].cost;
+ if(job.automatic)autoRecruit=null
+}
+const trainingLanes=4;
+function advanceTraining(dt){
+ if(autoRecruit!==null&&bones>=troops[autoRecruit].cost){
+  while(training.length<trainingLanes){
+   if(!recruit(autoRecruit,true))break
+  }
+ }
+ for(let n=Math.min(trainingLanes,training.length)-1;n>=0;n--){
+  const job=training[n];
+  job.remaining-=dt;
+  if(job.remaining>1e-8)continue;
+  const {i}=training.splice(n,1)[0],unit=troops[i],homeD=routes[0].at(-1);
+  guns.push({x:baseX,y:baseY,i,unit:true,life:unit.hp,max:unit.hp,homeD,node:homeD,cd:0,hit:0})
+ }
 }
 function valid(x,y,i){
 if(troops[i]||needsPrison(i))return false;
@@ -572,6 +638,7 @@ function assignHomes(){
  })
 }
 function jobs(dt){
+advanceTraining(dt);
 if(wave&&wait!==0)for(const g of guns)if(g.i===prison&&!g.work)runPrison(g,dt);
 for(let w of workers){
 if(!w.job)w.job=guns.find(g=>g.work&&!workers.some(a=>a.job===g));
@@ -596,7 +663,10 @@ if(clip===0){
 }else w.heading=0
 }
 if(wave&&wait!==0&&(production+=dt)>=productionPeriod){production-=productionPeriod;for(let g of guns)if(!g.work){
-if(g.i===3)money+=output(3);if(g.i===4)bones+=output(4)}}}
+if(g.i===3)money+=output(3);if(g.i===4){
+ boneFifths+=Math.round(output(4)*5);
+ bones+=Math.floor(boneFifths/5);boneFifths%=5
+}}}}
 function start(){if(done||count||mobs.length||wave>=total)return;
 if(wait>0)money+=Math.ceil(wait);playCue(320);wave++;count=wavePlan[wave-1].length;wait=-1;spawn=0;paused=false}
 function showTowerStats(){
@@ -878,7 +948,9 @@ function updateBossHud(){
  $('bossFill').style.transform='scaleX('+Math.min(1,boss.life/boss.max)+')'
 }
 function updateCards(){
+if(tab===2)refreshTraining();
 for(let el of $('cards').children){
+if(!el.dataset.id)continue;
 let i=Number(el.dataset.id),msg=missing(i);
 el.classList.toggle('poor',!!msg);
 el.disabled=needsPrison(i);
@@ -891,7 +963,7 @@ updateBossHud();
 updateCards();
 let lack=pick==null?'':missing(pick);
 $('info').className=lack?'lack':'';
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':wait===0?'Nächste Welle · Leertaste':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':wait===0?'Bereit · Welle mit Leertaste starten':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Antippen zum Rekrutieren · Truppen starten am Hauptquartier und greifen selbstständig an.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':wait===0?'Nächste Welle · Leertaste':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':wait===0?'Bereit · Welle mit Leertaste starten':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Karte antippen zum Einreihen · × erstattet Knochen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);
 if(['info','hint','go','msg'].includes(id))buildLabel(el,String(val));
 else if(el.textContent!==String(val))el.textContent=val}

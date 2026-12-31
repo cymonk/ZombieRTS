@@ -30,6 +30,7 @@ function run(j,profile){
  let log=[],t=0,health=[],detail=args.includes("--details")?2:0;
  function place(i){
   if(missing(i))return false;
+  if(troops[i])return recruit(i);
   let p=spots[i].find(([x,y])=>valid(x,y,i));if(!p)return null;
   let n=guns.length;select(i);build(...p);if(guns.length<=n)throw Error(i);
   log.push([wave,t,i,...p]);return true

@@ -121,7 +121,14 @@ const breaches=new Map();
 let selectedTower=null;
 const upgradePrices=[25,55,100];
 function tower(i){return i===catcher||i>=0&&i<=2||i>=7&&i<=9}
-function surcharge(i){return types[i][1]*placedByType[i]}
+function surcharge(i){
+ const base=types[i][1];
+ const same=base*placedByType[i];
+ if(!tower(i))return same;
+ // Andere Turmtypen addieren je 10 % des Grundpreises. Erst die Summe runden.
+ const others=placedByType.reduce((sum,n,j)=>j!==i&&tower(j)?sum+n:sum,0);
+ return same+Math.round(base*others/10)
+}
 function price(i){return types[i][1]+surcharge(i)}
 const buildResources={Schrott:'cash',Knochen:'bone',Energie:'power','⚡':'power',Brain:'brains',Brains:'brains'};
 function buildLabel(el,label){
@@ -232,6 +239,7 @@ function needsPrison(i){
 }
 function missing(i){
 if(i<0)return '';
+if(troops[i]&&guns.filter(g=>g.unit).length>=rallySlots.length)return 'Truppenlimit erreicht ('+rallySlots.length+').';
 if(needsPrison(i))return 'Erst ein Gefängnis fertigstellen.';
 let deficits=[[price(i)-money,'Schrott'],[power(i)-freeEnergy(),'Energie'],[(troops[i]?.cost||0)-bones,'Knochen']].filter(([n])=>n>0);
 return deficits.length?'Es fehlen '+deficits.map(([n,t])=>n+' '+t).join(' und '):''}
@@ -463,10 +471,16 @@ if(i===3||i===4)return d.replace(/\d+/,output(i));
 if(i===2||i===9)return 'Blitz trifft bis zu '+(i===2?3+rank(2,0):5+rank(2,1))+' Ziele';
 return d}
 const buildArt=["nagelschleuder","giftwerfer","tesla-spule","schrottplatz","beinhaus","generator","grabwache","harpune","seuchenmoerser","kettenblitz","hetzer","gruftkoloss","knochenschuetze","gefaengnis","fangturm"];
+function chooseCard(i){
+ if(!troops[i])return select(pick===i?null:i);
+ select(null);
+ recruit(i);
+ updateCards()
+}
 function cards(t,id){
 tab=t;let list=[[0,1,2,...[7,8,9].filter(i=>rank(i-7,1)>0),catcher],[3,4,5,prison],[6,10,11,12]][t];
 [...$('tabs').children].forEach((el,j)=>{el.className=j===t?'active':'';el.onclick=()=>cards(j)});
-$('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="select(pick==='+i+'?null:'+i+')" ><img class="buildArt" src="icons/bau/'+buildArt[i]+'.png" alt="" draggable="false"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
+$('cards').innerHTML=list.map(i=>{let [n,p,col,d]=types[i];return '<button class="card" data-id="'+i+'" style="--c:'+col+'" onclick="chooseCard('+i+')" ><img class="buildArt" src="icons/bau/'+buildArt[i]+'.png" alt="" draggable="false"><span>'+costLabel(i)+'</span>'+n+'<small> '+description(i,d)+'</small></button>'}).join('');
 select(id??null);updateCards()}
 let zoom=1,panX=0,panY=0;
 function resetCamera(){zoom=1;panX=panY=0;angle=aim=mission>=10?0:mission===9?.105:mission===8?0:mission===7?.215:mission===6?-.13:mission===5?0:mission===4?-.045:mission===2?-.31:mission===1?-.53:mission===3?-.32:.51;hover=null}
@@ -499,7 +513,7 @@ const next=missions.findIndex((_,j)=>!data.won.includes(j));
 mission=chosen??(next<0?missions.length-1:next);data.mission=mission;resetCamera();
 const hpBox=$('hp').parentElement,hq=mission===11?'Stadtfestung':mission===10?'Funkgruft':mission===9?'Schädelmine':mission===8?'Bunker':mission===7?'Geisterlok':mission===6?'Mutantentank':mission===5?'Rathaus':mission===4?'Herrenhaus':mission===2?'Generator':mission===1?'Notaufnahme':mission===3?'Geisterschiff':'Gruft';
 hpBox.querySelector('label').textContent=hq;hpBox.title=hq;hpBox.querySelector('.resource').alt=hq;
-path();prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
+path();rallySlots=rallyPositions();prepareGround();roster=lineup();total=WAVE_COUNT;wavePlan=planWaves();
 $('district').textContent=String(mission+1).padStart(2,'0')+' / '+missions[mission][0].toUpperCase();
 $('title').textContent=missions[mission][1];$('story').textContent=gateText(mission)+' · '+total+' Wellen';
 for(const stats of towerStats)stats.damage=stats.kills=stats.captures=0;
@@ -511,10 +525,21 @@ for(const w of workers)Object.assign(w,w.home);
 wait=-1;paused=false;done=next<0&&chosen==null;$('reset').disabled=done;speed=config.speed;damageLabels.length=0;expiry=0;cards(0);$('end').close();ui()}
 function say(t){notice=t;expiry=performance.now()+2400}
 function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
+function recruit(i){
+ const unit=troops[i];
+ if(done||!unit)return false;
+ const lack=missing(i);
+ if(lack){say(lack);return false}
+ const homeD=routes[0].at(-1);
+ bones-=unit.cost;
+ guns.push({x:baseX,y:baseY,i,unit:true,life:unit.hp,max:unit.hp,homeD,node:homeD,cd:0,hit:0});
+ expiry=0;
+ return true
+}
 function valid(x,y,i){
-if(needsPrison(i))return false;
+if(troops[i]||needsPrison(i))return false;
 for(let dx=0;dx<=(i===3?1:0);dx++)for(let dy=0;dy<=(i===3?1:0);dy++){
-let a=x+dx,b=y+dy;if(blockedGround(a,b)||Math.abs(a)>RX||Math.abs(b)>RY||walls.has(key(a,b))!==!!troops[i]||guns.some(g=>covers(g,a,b)||g.unit&&route[g.homeD][0]===a&&route[g.homeD][1]===b)||troops[i]&&(a===baseX&&b===baseY||routes.some(track=>route[track[0]][0]===a&&route[track[0]][1]===b)))return false}
+let a=x+dx,b=y+dy;if(blockedGround(a,b)||Math.abs(a)>RX||Math.abs(b)>RY||walls.has(key(a,b))||guns.some(g=>!g.unit&&covers(g,a,b)))return false}
 return true}
 function build(x,y){
 if(done||Math.abs(x)>RX||Math.abs(y)>RY)return;
@@ -528,21 +553,14 @@ if(g&&!g.work&&pick>=0&&g.i===prison)return say('Zellen: '+g.inmates.length+'/'+
 if(g&&tower(g.i))return g.work?say('Aufwertung nach Bauabschluss möglich.'):upgradePanel(g);
 if(pick==null)return;
 if(needsPrison(pick))return say(missing(pick));
-if(!valid(x,y,pick))return say(troops[pick]?'Freien Weg ohne zugewiesene Truppe wählen.':pick===3?'Vier freie Felder (2×2) nötig.':'Freies Gelände neben dem Weg wählen.');
+if(!valid(x,y,pick))return say(pick===3?'Vier freie Felder (2×2) nötig.':'Freies Gelände neben dem Weg wählen.');
 if(missing(pick))return say(missing(pick));
 const paid=price(pick);
-money-=paid;if(!troops[pick])placedByType[pick]++;
-let unit=troops[pick];
-if(unit){
- bones-=unit.cost;
- let d=route.findIndex(([a,b])=>a===x&&b===y);
- guns.push({x,y,i:pick,unit:true,life:unit.hp,max:unit.hp,homeD:d,node:d,d,cd:0,hit:0});
-}else{
+money-=paid;placedByType[pick]++;
  let h=pick===3?.5:0,duration=buildTime();
  const extra=pick===prison?{inmates:[]}:pick===catcher?{charge:custody(0),caught:0}:{};
  guns.push({...extra,x:x+h,y:y+h,i:pick,paid,tier:0,xp:0,cd:0,work:duration,duration});
  assignHomes();
-}
 expiry=0;select(null)}
 function assignHomes(){
  const free=tiles.filter(([x,y])=>!blockedGround(x,y)&&!walls.has(key(x,y))&&!guns.some(g=>!g.unit&&covers(g,x,y)));
@@ -760,7 +778,7 @@ function landMortars(dt){
 }
 function step(dt){
 if(settings.open||paused||done||$('enemyInfo').open||$('upgrade').open||$('brief').open||$('city').open)return;
-if(wait===0){if(config.autoWave)start();else jobs(dt);return}
+if(wait===0){if(config.autoWave)start();else{jobs(dt);advanceUnits(dt)}return}
 jobs(dt);
 clock+=dt;
 if(wait>0&&(wait-=dt)<=0){wait=0;if(config.autoWave)start()}
@@ -846,7 +864,8 @@ mobs=mobs.filter(m=>m.life>0);
 if(wave&&!count&&!mobs.length&&wait<0){if(wave===total)return finish();money+=30;wait=14}}
 function buildInfo(i){
  const details=tower(i)?'Reichweite '+reach(i).toLocaleString('de')+' · Turm für EP und Stufen anklicken':description(i,types[i][3]);
- return details+' · '+placedByType[i]+' gebaut · +100 % je Bau (aktuell +'+surcharge(i)+' Schrott)'
+ const rule=tower(i)?'+100 % je gleicher Typ, +10 % je anderer Turm':'+100 % je Bau';
+ return details+' · '+placedByType[i]+' gebaut · '+rule+' (aktuell +'+surcharge(i)+' Schrott)'
 }
 function updateBossHud(){
  const hud=$('bossHud');
@@ -872,7 +891,7 @@ updateBossHud();
 updateCards();
 let lack=pick==null?'':missing(pick);
 $('info').className=lack?'lack':'';
-for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':wait===0?'Nächste Welle · Leertaste':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':wait===0?'Bereit · Welle mit Leertaste starten':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Truppe wählen und auf den Weg setzen.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':troops[pick]?'Wachbereich 6 Wegfelder · '+troops[pick].hp+' LP · Reichweite '+reach(pick).toLocaleString('de'):buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
+for(let [id,val] of Object.entries({hp:hp+'/10',cash:money,brains:data.brains,bone:bones,power:freeEnergy()+'/'+energyCapacity(),crew:'Bauzeit '+buildTime().toLocaleString('de')+' s · '+workers.filter(w=>w.job).length+'/2 aktiv · '+guns.filter(g=>g.work).length+' offen · '+guns.filter(g=>g.unit).length+' Truppen',wave:wave+'/'+total,pause:paused?'▶ Weiter (P)':'Ⅱ Pause (P)',speed:speed+'×',go:!wave?'Erste Welle · Leertaste':wait>0?'Leertaste · Jetzt +'+Math.ceil(wait)+' Schrott':wait===0?'Nächste Welle · Leertaste':'Angriff läuft · '+(count+mobs.length),hint:!wave?'Bautrupps starten automatisch. Kosten in Schrott, ⚡ Energie.':wait>0?'Nächste Welle in '+Math.ceil(wait)+' s':wait===0?'Bereit · Welle mit Leertaste starten':'Verteidige '+(mission===11?'die Stadtfestung!':mission===10?'die Funkgruft!':mission===9?'die Schädelmine!':mission===8?'den Kommandobunker!':mission===7?'die Geisterlok!':mission===6?'den Mutantentank!':mission===5?'das Rathaus!':mission===4?'das Herrenhaus!':mission===2?'den Zombie-Generator!':mission===1?'die Notaufnahme!':mission===3?'das Geisterschiff!':'die grüne Gruft!'),info:pick==null?(tab===2?'Antippen zum Rekrutieren · Truppen starten am Hauptquartier und greifen selbstständig an.':'Baukarte wählen · Turm anklicken zum Aufwerten'):lack?lack:pick<0?'75 % Schrott zurück · Energie vollständig frei · Truppen nach Leben':buildInfo(pick),msg:performance.now()<expiry?notice:paused?'Pause · Bauen möglich':!wave?(mission===11?'Halte die Stadtfestung! Der Bürgermeister kommt durch Tor 1.':mission===10?'Verteidige die Funkgruft gegen drei Angriffswege!':mission===9?'Halte die drei Brücken zur Schädelmine!':mission===8?'Sichere die Ringstraße am Kommandobunker!':mission===7?'Halte die Weichen vor der Drehscheibe!':mission===6?'Sichere beide Stege zum Mutantentank!':mission===5?'Halte beide Gartenwege zum Rathaus!':mission===4?'Sichere beide Gassen vor dem Herrenhaus!':mission===2?'Verteidige den Zombie-Generator!':mission===1?'Halte die Zufahrt zur Notaufnahme!':mission===3?'Verteidige das Geisterschiff an beiden Brücken':'Vom roten Tor zur grünen Gruft'):bossWaves[wave]&&wait<0?'Welle '+wave+' · '+enemyBook[bossWaves[wave]][0]+' · +10 Brains':'Welle '+wave+' · '+(count+mobs.length)+' Menschen übrig'})){
 let el=$(id);
 if(['info','hint','go','msg'].includes(id))buildLabel(el,String(val));
 else if(el.textContent!==String(val))el.textContent=val}
@@ -1977,9 +1996,6 @@ if(mission===1&&!world){
  dot(-5,-6,2.25,.48,'#d43451')
 }
 if(!world&&mission!==3)poly(square(baseX,baseY,.01,.49),'#aff566');
-if(tab===2)for(let g of guns)if(g.unit){
- let [a,b]=route[g.homeD];poly(square(a,b,.01,.32),'#09211655',types[g.i][2],2)
-}
 if(hover&&!drag){
 let [x,y]=hover,g=guns.find(t=>covers(t,x,y));
 if((pick!=null||g)&&Math.abs(x)<=RX&&Math.abs(y)<=RY){let [u,v]=proj(x,y),r=S*(g?towerRange(g):reach(pick));

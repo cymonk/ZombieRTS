@@ -2087,12 +2087,29 @@ function createWorld(){
  }
 
  const crew=[];
+ function decodeBytes(encoded){
+  const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+  for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);
+  return bytes
+ }
  function parseModel(encoded){
   return new Promise((resolve,reject)=>{
-   const raw=atob(encoded),bytes=new Uint8Array(raw.length);
-   for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);
+   const bytes=typeof encoded==='string'?decodeBytes(encoded):encoded;
    new T.GLTFLoader().parse(bytes.buffer,'',resolve,reject)
   })
+ }
+ // Gemeinsame Daten einmal entpacken, pro Modell nur dessen GLB zusammensetzen.
+ async function unpackTowers(pack){
+  const stream=new Blob([decodeBytes(pack.geometry)]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const raw=new Uint8Array(await new Response(stream).arrayBuffer());
+  const chunks=pack.table.map(entry=>entry<0?decodeBytes(pack.textures[-entry-1]):raw.subarray(entry[0],entry[0]+entry[1]));
+  return name=>{
+   const order=pack.layouts[name];
+   const bytes=new Uint8Array(order.reduce((n,id)=>n+chunks[id].length,0));
+   let cursor=0;
+   for(const id of order){bytes.set(chunks[id],cursor);cursor+=chunks[id].length}
+   return bytes
+  }
  }
  async function loadWorkers(){
   const pending=parseModel(window.workerGLB);
@@ -2179,10 +2196,8 @@ function createWorld(){
  modelNames[prison]='Gefaengnis';
  modelNames[catcher]='Fangturm';
  const modelScale=i=>i===3?.59:i===9?.275:i===5||i===prison?.30:.325;
- async function loadTowerModel(i,name){
-   const pending=parseModel(window.towerGLB[name]);
-   delete window.towerGLB[name];
-   const {scene:root}=await pending;
+ async function loadTowerModel(i,name,bytes){
+   const {scene:root}=await parseModel(bytes);
    root.updateMatrixWorld(true);
    const base=root.getObjectByProperty('name',name+'_Foundation');
    if(!base)throw Error('Fundament fehlt: '+name);
@@ -2298,14 +2313,20 @@ function createWorld(){
   delete window.enemyGLB;
   (window.hqGLB||[]).forEach((encoded,i)=>jobs.push(['Hauptquartier '+(i+1),()=>loadBase(i,encoded),'bases']));
   delete window.hqGLB;
-  modelNames.forEach((name,i)=>{
-   if(name&&window.towerGLB?.[name])jobs.push([types[i][0],()=>loadTowerModel(i,name),'buildings'])
-  });
+  if(window.towerPack){
+   let unpack;
+   jobs.push(['Modellpaket',async()=>{
+    try{unpack=await unpackTowers(window.towerPack)}
+    finally{delete window.towerPack}
+   },'buildings']);
+   modelNames.forEach((name,i)=>{
+    if(name)jobs.push([types[i][0],()=>unpack&&loadTowerModel(i,name,unpack(name)),'buildings'])
+   })
+  }
   for(const [index,[name,load,section]] of jobs.entries()){
    report(index/jobs.length,name,section);
    try{await load()}catch(error){console.warn('Ersatzmodell für '+name,error)}
   }
-  delete window.towerGLB
  }
  const platform=new T.Matrix4(),head=new T.Matrix4(),joint=new T.Matrix4(),matrix=new T.Matrix4();
  function drawTowerModel(g){

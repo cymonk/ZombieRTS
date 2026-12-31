@@ -297,30 +297,47 @@ function spawnEnemy(){
  mobs.push({...enemy,x,y,d:0,slow:0,age:0});
  count--;spawn=(.82-wave*.024)*1.15
 }
+let rallySlots=[];
+// Sammelplätze vor dem HQ, von innen nach außen auf die Zufahrten verteilt.
+function rallyPositions(){
+ const slots=[],seen=new Set();
+ for(let depth=1;depth<route.length;depth++){
+  for(const path of routes){
+   const node=path[path.length-1-depth];
+   if(node==null||seen.has(node)||routes.some(r=>r[0]===node)||blockedGround(...route[node]))continue;
+   seen.add(node);
+   const [x,y]=route[node],[a,b]=route[path[path.length-depth]];
+   const length=Math.hypot(a-x,b-y);
+   for(const offset of [0,-.31,.31])slots.push({node,x:x+offset*(b-y)/length,y:y-offset*(a-x)/length})
+  }
+ }
+ // Die frühere Kapazität von einer Truppe je nutzbarem Wegfeld bleibt erhalten.
+ return slots.slice(0,seen.size)
+}
 function advanceUnits(dt){
  const units=guns.filter(g=>g.unit);
- for(let u of units){
+ const slots=mobs.length?[]:rallySlots;
+ for(const [index,u] of units.entries()){
   u.hit=Math.max(0,u.hit-dt);u.engaged=0;
-  const home=u.homeD,here=u.node;
-  let target=home,nearest=Infinity;
-  // Nur im Wachbereich verfolgen. Der kürzeste Weg zurück bleibt bei jedem Abzweig bekannt.
-  for(let m of mobs){
+  const here=u.node,slot=slots[index];
+  let target=slot?.node??u.homeD,nearest=Infinity,inRange=false;
+  for(const m of mobs){
    if(m.life<=0||m.gone)continue;
-   const n=m.track[Math.round(m.d)];
-   if(distances[home][n]>6)continue;
-   const gap=distances[here][n];
-   if(gap<nearest){nearest=gap;target=dist(m,u)<=reach(u.i)*.85?here:n}
+   if(dist(m,u)<=reach(u.i)){inRange=true;break}
+   const node=m.track[Math.round(m.d)],gap=distances[here][node];
+   if(gap<nearest){nearest=gap;target=node}
   }
+  if(inRange){u.moving=false;continue}
   const returning=nearest===Infinity;
-  if(returning&&u.next!=null&&distances[u.next][home]>distances[here][home]){
-   u.next=here;
-  }
+  // Bei einem Zielwechsel auch zwischen zwei Kreuzungen umkehren können.
+  if(u.next!=null&&distances[u.next][target]>distances[here][target])u.next=here;
   if(u.next==null&&target!==here){
    u.next=links[here].find(v=>distances[v][target]<distances[here][target])
   }
+  if(slot&&here===target&&u.next==null&&Math.hypot(slot.x-u.x,slot.y-u.y)>.001)u.next=here;
   u.moving=u.next!=null;
   if(!u.moving)continue;
-  const [x,y]=route[u.next],dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);
+  const [x,y]=slot&&u.next===target?[slot.x,slot.y]:route[u.next],dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);
   if(d>.001)u.heading=Math.atan2(dx,dy);
   u.running=returning||u.i===10;
   const step=troops[u.i].speed*dt*(returning?1.5:1);

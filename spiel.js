@@ -97,7 +97,7 @@ const skills=[
   ['Dynamo','Kapazität je Generator',['5','6','7']],
   ['Fernleitung','Reichweite beider Türme',['+0,2','+0,4','+0,6']],
   ['Überladung','Blitzschaden gegen Fahrzeuge',['+15 %','+30 %','+50 %']],
-  ['Kommandofunk','Truppenlimit',['14','16','18']]]
+  ['Kommandofunk','Truppenlimit',['12','14','16']]]
 ];
 function rank(i,j){return data.research[i][j]}
 function lockedBy(i,j){
@@ -570,7 +570,7 @@ function covers(g,x,y){return Math.abs(g.x-x)<=.5&&Math.abs(g.y-y)<=.5}
 const trainingTime={6:4,10:3,11:8,12:5};
 // Fünftel sammeln, damit der 20-%-Abzug auch bei kleinen Erträgen exakt bleibt.
 let training=[],autoRecruit=null,boneFifths=0;
-function troopLimit(){return Math.min(rallySlots.length,12+2*rank(2,6))}
+function troopLimit(){return Math.min(rallySlots.length,10+2*rank(2,6))}
 function reservedTroops(){return guns.filter(g=>g.unit).length+training.length}
 function recruit(i,automatic=false){
  if(done||!troops[i])return false;
@@ -751,7 +751,6 @@ function melee(m,units,dt){
   m.swing=m.fast?.65:1;
   victim.life-=m.attack;
   victim.hit=.16;
-  fx.push({a:m,b:victim,color:'#ff5d52',t:.14});
   if(victim.life<=0){
    fx.push({kind:'fallen',unit:victim,t:.72});
    say(types[victim.i][0]+' gefallen!')
@@ -774,11 +773,18 @@ function freezeTower(m,dt){
 }
 function callGuards(m){
  m.calls??=0;
- while(m.calls<3&&m.life*4<=m.max*(3-m.calls)){
-  m.calls++;m.signalUntil=m.age+1.5;
-  for(let j=1;j<=2;j++){
-   const d=Math.max(0,m.d-j),i=Math.floor(d),[x,y]=route[m.track[i]],[a,b]=route[m.track[i+1]];
-   const guard={...enemyStats('shield',wave),track:m.track,d,x:x+(a-x)*(d-i),y:y+(b-y)*(d-i),slow:0,age:0};
+ // Auch bei großen Treffern jede erreichte Schwelle genau einmal auslösen.
+ let offset=0;
+ while(m.calls<4&&m.life*4<=m.max*(4-m.calls)){
+  m.calls++;
+  m.guardsUntil=m.age+1.5;
+  for(let j=0;j<2;j++){
+   // Direkt am Tor laufen die Wachen voraus, später folgen sie dem Boss.
+   const gap=.65*++offset;
+   const d=m.d<gap?m.d+gap:m.d-gap;
+   const i=Math.floor(d),[x,y]=route[m.track[i]],[a,b]=route[m.track[i+1]];
+   const [gx,gy]=mission>=7?railPoint(m.track,d):[x+(a-x)*(d-i),y+(b-y)*(d-i)];
+   const guard={...enemyStats('shield',wave),track:m.track,d,x:gx,y:gy,slow:0,age:0};
    mobs.push(guard);fx.push({a:m,b:guard,color:'#ffca54',t:.6})
   }
  }
@@ -794,7 +800,8 @@ function bless(m){
 }
 const phaseLabels={blessing:'Heilsegen +8 %',guards:'Verstärkung!',shield:'Schutzschild −60 %',warning:'Sprint in 1 s!',sprint:'Sprint ×3'};
 function bossPhase(m){
- if(m.age<m.signalUntil)return m.priest?'blessing':'guards';
+ if(m.priest&&m.age<m.signalUntil)return 'blessing';
+ if(m.kind==='boss'&&m.age<m.guardsUntil)return 'guards';
  if(m.chief&&m.age%9<3)return 'shield';
  if(m.commander){
   const phase=m.age%8;
@@ -813,10 +820,8 @@ function dealDamage(g,m,amount){
   damageLabels.push({x:m.x,y:m.y,t:clock,color:types[g.i][2],value:Math.round(actual)})
  }
  if(tower(g.i))towerStats[g.i].damage+=actual;
- if(m.life>0){
-  if(m.kind==='boss')callGuards(m);
-  return
- }
+ if(m.boss)callGuards(m);
+ if(m.life>0)return
  if(!g.unit){towerStats[g.i].kills++;awardXP(g)}
  money+=m.boss?30:mission===1?5:4; // Weniger Gegner im Krankenhaus, gleicher Schrottertrag pro Welle.
  if(m.boss){earned+=10;data.brains+=10;save();say(enemyBook[m.kind][0]+' besiegt · +10 Brains')}
@@ -942,7 +947,7 @@ function updateBossHud(){
  const boss=!done&&mobs.find(m=>m.boss&&m.life>0&&!m.gone);
  hud.hidden=!boss;
  if(!boss)return;
- const name=enemyBook[boss.kind][0]+(boss.phase?' · '+phaseLabels[boss.phase]:''),hpText=Math.ceil(boss.life)+' / '+boss.max+' LP';
+ const name=enemyBook[boss.kind][0]+(boss.phase?' · '+phaseLabels[boss.phase]:'')+(boss.age<boss.guardsUntil&&boss.phase!=='guards'?' · +2 Schildträger':''),hpText=Math.ceil(boss.life)+' / '+boss.max+' LP';
  if($('bossName').textContent!==name)$('bossName').textContent=name;
  if($('bossHealth').textContent!==hpText)$('bossHealth').textContent=hpText;
  $('bossFill').style.transform='scaleX('+Math.min(1,boss.life/boss.max)+')'

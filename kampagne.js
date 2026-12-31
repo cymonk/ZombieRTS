@@ -220,7 +220,7 @@ const enemyBook={
  priest:['Pfarrer','Welle 5 · Heilsegen alle 8 s: heilt sich und Verbündete im Umkreis von 3 Feldern um 8 % ihrer maximalen LP. Kostet drei Gruftpunkte. +10 Brains.'],
  chief:['Feuerwehrhauptmann','Welle 10 · Sein Schild reduziert alle 9 s für 3 s den Schaden um 60 %. Kostet vier Gruftpunkte. +10 Brains.'],
  commander:['Sturmkommandantin','Welle 15 · Alle 8 s nach 1 s Vorwarnung für 2 s dreifaches Tempo, immun gegen Verlangsamung. Kostet vier Gruftpunkte. +10 Brains.'],
- boss:['Bürgermeister','Welle 20 · Ruft bei 75 %, 50 % und 25 % Leben je zwei Schildträger hinter sich. Kostet fünf Gruftpunkte. +10 Brains.']
+ boss:['Bürgermeister','Welle 20 · Kostet fünf Gruftpunkte. +10 Brains.']
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
@@ -236,6 +236,9 @@ function healthScale(w,boss){
  return boost*missionHealth[mission]
 }
 const bossWaves={5:'priest',10:'chief',15:'commander',20:'boss'};
+for(const kind of Object.values(bossWaves)){
+ enemyBook[kind][1]+=' Bei 100 %, 75 %, 50 % und 25 % LP ruft der Boss je zwei Schildträger.'
+}
 const bossStrength={priest:.5,chief:.65,commander:.8};
 const defenses={
  shield:{name:'Nägel',percent:55,types:[0]},
@@ -297,7 +300,9 @@ function brief(){
 function spawnEnemy(){
  let group=wavePlan[wave-1];
  const enemy=group[group.length-count], [x,y]=route[enemy.track[0]];
- mobs.push({...enemy,x,y,d:0,slow:0,age:0});
+ const m={...enemy,x,y,d:0,slow:0,age:0};
+ mobs.push(m);
+ if(m.boss)callGuards(m);
  // Das Finale verteilt die verstärkten Einheiten und den Konvoi über mehr Zeit.
  count--;spawn=(.82-wave*.024)*1.15*(mission===11?1.3:1)
 }

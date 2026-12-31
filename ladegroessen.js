@@ -97,15 +97,15 @@ window.assetBytes={
  "icons/weitwurf.png": 66247,
  "icons/zaeher-schleim.png": 71430,
  "icons/zellenblock.png": 116944,
- "kampagne.js": 18078,
+ "kampagne.js": 18188,
  "ladescreen.png": 2732665,
- "spiel.js": 109804,
+ "spiel.js": 110136,
  "stadt-recycling.png": 3460068,
  "tuerme-glb.js": 19029149,
  "turmklang.js": 316762,
  "vendor/GLTFLoader.js": 96550,
  "vendor/SkeletonUtils.js": 11872,
  "vendor/three.min.js": 603445,
- "welt.js": 107286,
+ "welt.js": 107321,
  "zombies-glb.js": 1869742
 };

@@ -2269,7 +2269,7 @@ function createWorld(){
   // Match gestures to the simulation clock so pauses freeze them too.
   let specialTime=null;
   if(m.frostCD>6.9)specialTime=8-m.frostCD;
-  else if(m.phase==='blessing'||m.phase==='guards')specialTime=(age+1.5-m.signalUntil)*1.1/1.5;
+  else if(m.phase==='blessing'||m.phase==='guards')specialTime=(age+1.5-(m.phase==='guards'?m.guardsUntil:m.signalUntil))*1.1/1.5;
   else if(m.phase==='shield')specialTime=age%9*1.1/3;
   else if(m.phase==='sprint')specialTime=age%1;
   else if(m.runner&&sprint)specialTime=age%4;

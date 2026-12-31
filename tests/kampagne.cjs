@@ -83,9 +83,9 @@ function play(j,p,limit){
   const k=queue[0];if(researchState(1,k)!=='ready'||prices[k][rank(1,k)]+spent>limit)break;
   spent+=prices[k][rank(1,k)];buy(1,k);queue.shift()
  }
- // Ab dem Steinbruch Kommandofunk und Nagelschleudern ergänzen.
- if(!args.includes('--gift')&&j>=10){
-  for(const [a,b] of [[2,6],[0,0],[0,2],[0,5]])if(researchState(a,b)==='ready')buy(a,b)
+ // Vor der Kaserne Kommandofunk erforschen, ab dem Steinbruch Nagelschleudern ergänzen.
+ if(!args.includes('--gift')&&j>=9){
+  for(const [a,b] of j===9?[[2,6]]:[[2,6],[0,0],[0,2],[0,5]])if(researchState(a,b)==='ready')buy(a,b)
  }else if(args.includes('--radio')&&j>=4&&researchState(2,6)==='ready')buy(2,6);
  console.log('Skills',data.research[1].join(''),spent,'Funk',rank(2,6),'Schrottplatz',data.research[0].join(''))
  if(!unlocked(j-1))throw Error('Gesperrt');run(j-1,p);if(!done||!hp||wave!==20||!data.won.includes(j-1))throw Error('loss '+j)

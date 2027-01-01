@@ -217,10 +217,10 @@ const enemyBook={
  sapper:['Sprengmeister','Kostet beim Durchbruch vier Gruftpunkte.'],
  mirror:['Isolator','Fängt 70 % des Blitzschadens ab.'],
  ice:['Eismann','Ab Welle 3. Friert alle 8 s einen Turm im Umkreis von 2,5 Feldern für 2 s ein.'],
- priest:['Pfarrer','Welle 5 · Heilsegen alle 8 s: heilt sich und Verbündete im Umkreis von 3 Feldern um 8 % ihrer maximalen LP. Kostet drei Gruftpunkte. +10 Brains.'],
- chief:['Feuerwehrhauptmann','Welle 10 · Sein Schild reduziert alle 9 s für 3 s den Schaden um 60 %. Kostet vier Gruftpunkte. +10 Brains.'],
- commander:['Sturmkommandantin','Welle 15 · Alle 8 s nach 1 s Vorwarnung für 2 s dreifaches Tempo, immun gegen Verlangsamung. Kostet vier Gruftpunkte. +10 Brains.'],
- boss:['Bürgermeister','Welle 20 · Kostet fünf Gruftpunkte. +10 Brains.']
+ priest:['Pfarrer','Welle 5 · Heilsegen alle 8 s: heilt sich und Verbündete im Umkreis von 3 Feldern um 8 % ihrer maximalen LP. Kostet drei Gruftpunkte. +10 Hirne.'],
+ chief:['Feuerwehrhauptmann','Welle 10 · Sein Schild reduziert alle 9 s für 3 s den Schaden um 60 %. Kostet vier Gruftpunkte. +10 Hirne.'],
+ commander:['Sturmkommandantin','Welle 15 · Alle 8 s nach 1 s Vorwarnung für 2 s dreifaches Tempo, immun gegen Verlangsamung. Kostet vier Gruftpunkte. +10 Hirne.'],
+ boss:['Bürgermeister','Welle 20 · Kostet fünf Gruftpunkte. +10 Hirne.']
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
@@ -312,7 +312,7 @@ function planWaves(){
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';
- $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(data.won.includes(mission)?'':' · Erster Sieg +'+firstWinBrains[mission]+' Brains')+(mission===11?' · Finale der Kampagne. In Welle 20 kommt der Bürgermeister im gepanzerten Dienstwagen durch Tor 1. Ein Durchbruch kostet fünf Lebenspunkte.':mission===10?' · Halte die Funkgruft. Isolatoren fangen 70 % des Blitzschadens ab. Mutanten regenerieren laufend.':mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
+ $('plan').textContent=gateText(mission)+' · '+total+' Wellen · '+wavePlan.flat().length+' Gegner + Verstärkung'+(data.won.includes(mission)?'':' · Erster Sieg +'+firstWinBrains[mission]+' Hirne')+(mission===11?' · Finale der Kampagne. In Welle 20 kommt der Bürgermeister im gepanzerten Dienstwagen durch Tor 1. Ein Durchbruch kostet fünf Lebenspunkte.':mission===10?' · Halte die Funkgruft. Isolatoren fangen 70 % des Blitzschadens ab. Mutanten regenerieren laufend.':mission===9?' · Schütze die Schädelmine an den drei Brücken. Die Loren liefern 190 zusätzlichen Startschrott.':mission===8?' · Halte die Ringstraße. Die Flanken laufen in entgegengesetzter Richtung um den Bunker.':mission===7?' · Drei Gleise führen zur Geisterlok. Rollerfahrer beschleunigen ab der Streckenmitte.':mission===6?' · Schütze den Mutantentank. Schutzanzüge widerstehen Gift und Verlangsamung.':mission===5?' · Verteidige das Rathaus. Beide Gartenwege führen zur Freitreppe.':mission===4?' · Schütze das Herrenhaus. Beide Gassen münden vor der Freitreppe.':mission===2?' · Verteidige den Zombie-Generator. Sprinter beschleunigen alle vier Sekunden.':mission===1?' · Schütze die Notaufnahme. Sanitäter heilen Gegner in ihrer Nähe.':mission===3?' · Verteidige das Geisterschiff an beiden Brücken.':'');
  let foes=$('foes');
  let list=[...roster,'ice',...Object.values(bossWaves)];
  foes.innerHTML=list.map(k=>{

@@ -10,7 +10,7 @@ part('function needsPrison','function brainIcon'),part('const custodySkills','fu
 read('einstellungen.js').split('const settings=')[0],
 "const settings={open:false}, damageLabels=[];function playCue(){}function playTowerShot(){}function playResultSound(){}function showBreaches(){}",
 part('function hitHeadquarters','function showBreaches'),
-part("const productionPeriod=","function isProducer")+String.raw`// Kampagne ohne vorgegebene Brains. Die Nummern entsprechen types in spiel.js.
+part("const productionPeriod=","function isProducer")+String.raw`// Kampagne ohne vorgegebene Hirne. Die Nummern entsprechen types in spiel.js.
 const orders={
  1:[3,4,1,0,4,3,13,14,4,3,2,4,0,4,13,14,3,0,4,1,0,4,3,4,4,1,0,0,4,0,1,0],
  6:[8,4,0,4,3,1,8,4,3,4,8,3,4,0,8,4,2,3,8,4,1,8,3,0,4,8,8,8,8,8],

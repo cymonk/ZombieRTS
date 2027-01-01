@@ -224,20 +224,30 @@ const enemyBook={
 };
 const debut=['fast','medic','runner','shield','officer','brute','suit','roller','jammer','truck','regen','sapper'];
 const WAVE_COUNT=20;
-const firstWinBrains=[100,140,160,180,200,220,240,260,280,300,320,350];
-// Multiplikatoren für reguläre Gegner. Die späteren Anpassungen beginnen erst in Welle 15.
-const missionHealth=[1,1.12,1.26,1.41,1.57,1.75,1.96,2.12,2.20,2.44,2.60,2.76];
+const firstWinBrains=[200,140,160,180,200,220,240,260,280,300,320,350];
+// Missionsfaktoren für reguläre Gegner. Bosswerte bleiben unabhängig.
+const missionHealth=[1,1.12,1.26,1.41,1.57,1.75,1.96,2.12,2.20,2.22,2.30,2.76];
 function healthScale(w,boss){
  if(boss)return 1+mission*.16;
- const boost=1+Math.floor(mission/3)*.05;
- if(mission===1)return missionHealth[1]*1.2;
- if(w>=15&&mission===9)return boost*missionHealth[mission]*.87;
- if(w>=15&&mission===10)return boost*missionHealth[mission]*1.04;
+ const ramp=mission<7?1+.06*Math.max(0,w-10)/10:1;
+ const boost=(1+Math.floor(mission/3)*.05)*ramp;
+ if(mission===1)return missionHealth[1]*1.2*ramp;
+ if(mission===9)return boost*missionHealth[mission]*(1-.13*Math.min(1,Math.max(0,(w-8)/7)));
+
  return boost*missionHealth[mission]
 }
 const bossWaves={5:'priest',10:'chief',15:'commander',20:'boss'};
+const bossEscorts={
+ priest:['medic','basic'],
+ chief:['brute','suit'],
+ commander:['runner','fast'],
+ boss:['shield','mirror']
+};
+function escortNames(kind){
+ return bossEscorts[kind].map(k=>enemyBook[k][0]).join(' + ')
+}
 for(const kind of Object.values(bossWaves)){
- enemyBook[kind][1]+=' Bei 100 %, 75 %, 50 % und 25 % LP ruft der Boss je zwei Schildträger.'
+ enemyBook[kind][1]+=' Verstärkung bei 100 %, 75 %, 50 % und 25 % LP: '+escortNames(kind)+'.'
 }
 const bossStrength={priest:.5,chief:.65,commander:.8};
 const defenses={
@@ -264,7 +274,7 @@ function enemyStats(k,w){
  return {kind:k,[k]:true,boss,truck,max,life:max,attack,defense:defenses[k]}
 }
 function planWaves(){
- return Array.from({length:WAVE_COUNT},(_,i)=>{
+ const groups=Array.from({length:WAVE_COUNT},(_,i)=>{
   let w=i+1,size=10+w*2+mission;
   if(mission===1)size=Math.round(size*.8);
   const group=Array.from({length:size},(_,index)=>{
@@ -282,7 +292,23 @@ function planWaves(){
   }
   if(bossWaves[w])group.push({...enemyStats(bossWaves[w],w),track:routes[(w/5-1)%routes.length]});
   return group
- })
+ });
+ // Boss und vier Verstärkungsduos einrechnen. Die nächste Welle soll
+ // auch nach einer Bosswelle mindestens 7 % mehr Gesamt-LP haben.
+ let next=Infinity;
+ for(let i=groups.length-1;i>=0;i--){
+  const group=groups[i],boss=group.find(m=>m.boss);
+  const escorts=boss?bossEscorts[boss.kind].map(k=>enemyStats(k,i+1)):[];
+  const fixed=boss?.max||0;
+  const regular=group.filter(m=>!m.boss);
+  const sum=regular.reduce((s,m)=>s+m.max,0)+4*escorts.reduce((s,m)=>s+m.max,0);
+  const scale=Math.min(1,(next/1.07-fixed)/sum);
+  for(const m of [...regular,...escorts])m.life=m.max=Math.max(1,Math.floor(m.max*scale));
+  if(boss)boss.escorts=escorts;
+  next=fixed+regular.reduce((s,m)=>s+m.max,0)+4*escorts.reduce((s,m)=>s+m.max,0);
+  group.totalHP=next
+ }
+ return groups
 }
 function brief(){
  $('briefTitle').textContent=missions[mission][0]+' · Gegnerübersicht';

@@ -1,4 +1,4 @@
-// ZombieRTS – node tests/kampagne.cjs [--60] [--details] [--slow] [--manual] [--casual] [--radio] [--gift]
+// ZombieRTS – node tests/kampagne.cjs [--60] [--details] [--slow] [--manual] [--casual] [--radio] [--gift] [--cluster]
 // Nur DOM, Grafik und Speicher ersetzen. Spielstand bleibt im Arbeitsspeicher.
 const fs=require('fs')
 const read=file=>fs.readFileSync(require('path').join(__dirname,'..',file),'utf8').replaceAll('\r','')
@@ -24,16 +24,25 @@ const automatic=!casual&&!args.includes('--manual');
 function run(j,profile){
  reset(j);
  if(hp!==10)throw Error('Start-LP');
+ let previous=0;
+ for(const group of wavePlan){
+  const boss=group.find(m=>m.boss);
+  const escorts=boss?4*boss.escorts.reduce((sum,m)=>sum+m.max,0):0;
+  const hpSum=group.reduce((sum,m)=>sum+m.max,escorts);
+  if(hpSum!==group.totalHP||hpSum<previous*1.07)throw Error('Wellenkurve');
+  previous=hpSum
+ }
  // Vor der Mörserfreischaltung mit der normalen Verteidigung spielen.
  if(!rank(1,1))profile=1;
  const seq=orders[profile].slice();
  let peak=0;
  const known=new Set();
  if(automatic)autoRecruit=profile===6?11:12;
- const spots={};
+ const spots={},scores={};
  for(let i of [...new Set(seq),12,6,11]){
  const range=reach(i)||2.9;
  const weight=([x,y])=>i===14&&rank(1,1)?-Math.hypot(x-route[routes[0][0]][0],y-route[routes[0][0]][1]):routes.reduce((a,r)=>a+r.reduce((v,p,k)=>v+(Math.hypot(route[p][0]-x,route[p][1]-y)<=range?1+k/r.length*.4:0),0),0);
+ scores[i]=weight;
  spots[i]=(troops[i]?route:tiles).filter(([x,y])=>valid(x,y,i===14?0:i)).map(p=>[p,weight(p)]).sort((a,b)=>(a[1]-b[1])*([3,4,5,13].includes(i)?1:-1)).map(a=>a[0])
  }
  let log=[],t=0,health=[],detail=args.includes("--details")?2:0;
@@ -41,7 +50,11 @@ function run(j,profile){
   if(missing(i))return false;
   if(i>=7&&i<=9&&!rank(i-7,1))throw Error('Turm gesperrt: '+i);
   if(troops[i])return recruit(i);
-  let p=spots[i].find(([x,y])=>valid(x,y,i));if(!p)return null;
+  const free=spots[i].filter(([x,y])=>valid(x,y,i));
+  const spaced=tower(i)&&i!==14&&!args.includes('--cluster');
+  const score=p=>scores[i](p)*(1+spacingBonus({i,x:p[0],y:p[1]})/100);
+  const p=spaced?free.reduce((best,p)=>!best||score(p)>score(best)?p:best,null):free[0];
+  if(!p)return null;
   let n=guns.length;select(i);build(...p);if(guns.length<=n)throw Error(i);
   log.push([wave,t,i,...p]);return true
  }
